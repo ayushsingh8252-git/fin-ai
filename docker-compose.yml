@@ -1,0 +1,128 @@
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # --- episodic memory store (app/memory/) for AI-Policy-Rule-Engine ---
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: policy_episodic
+      POSTGRES_USER: policy
+      POSTGRES_PASSWORD: policy
+    ports:
+      # Published to localhost (on 5433, not the standard 5432 — leaves room
+      # for a machine that already has something bound to 5432) so a backend
+      # run directly on the host (venv, not the policy-backend container) can
+      # reach it during local dev. The policy-backend container itself still
+      # uses "postgres:5432" over the compose network regardless of this.
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U policy -d policy_episodic"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # --- AI-Policy-Rule-Engine (policy/rule compliance engine) ---
+  policy-backend:
+    build:
+      context: ./apps/AI-Policy-Rule-Engine/backend
+    restart: unless-stopped
+    env_file:
+      - ./apps/AI-Policy-Rule-Engine/.env
+    environment:
+      # Overrides on top of .env — container paths/hostnames instead of
+      # whatever a local (non-Docker) dev run would use.
+      PORT: "8000"
+      DATABASE_URL: sqlite:////app/data/policy_engine.db
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      EPISODIC_DATABASE_URL: postgresql+psycopg2://policy:policy@postgres:5432/policy_episodic
+      TESSERACT_CMD: /usr/bin/tesseract
+      CORS_ORIGINS: ${POLICY_CORS_ORIGINS:-http://localhost:3000}
+      PUBLIC_BASE_URL: ${POLICY_PUBLIC_BASE_URL:-}
+    ports:
+      - "8000:8000"
+    volumes:
+      - policy_uploads:/app/uploads
+      - policy_data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  policy-frontend:
+    build:
+      context: ./apps/AI-Policy-Rule-Engine/frontend
+      args:
+        # Must be the browser-reachable URL (e.g. http://<ec2-ip>:8000), not
+        # the Docker-internal service name — inlined into the JS bundle at
+        # build time, so changing it later requires a rebuild.
+        NEXT_PUBLIC_API_URL: ${POLICY_PUBLIC_API_URL:-http://localhost:8000}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      policy-backend:
+        condition: service_healthy
+
+  # --- ai_interview (Screening Agent landing page) ---
+  ai-interview-backend:
+    build:
+      context: ./apps/ai_interview/backend
+    restart: unless-stopped
+    environment:
+      PORT: "8000"
+      CORS_ORIGINS: ${INTERVIEW_CORS_ORIGINS:-http://localhost:5173}
+    ports:
+      - "8001:8000"
+
+  ai-interview-frontend:
+    build:
+      context: ./apps/ai_interview/frontend
+      args:
+        # Browser-reachable backend URL, inlined at build time.
+        VITE_API_BASE: ${INTERVIEW_PUBLIC_API_URL:-http://localhost:8001}
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - ai-interview-backend
+
+  # --- hiring-automation (ATS resume screening API) ---
+  hiring-automation:
+    build:
+      context: ./apps/hiring-automation
+    restart: unless-stopped
+    ports:
+      - "8002:8000"
+    volumes:
+      # Persists the sentence-transformer model cache across
+      # restarts/redeploys so it isn't re-downloaded (~80MB) every time.
+      - hiring_hf_cache:/root/.cache/huggingface
+
+volumes:
+  redis_data:
+  postgres_data:
+  policy_uploads:
+  policy_data:
+  hiring_hf_cache:

@@ -1,0 +1,32 @@
+# Root-level safety net. App-specific .gitignore files under apps/**
+# already cover node_modules, venvs, __pycache__, .next, etc. — these
+# patterns fill the gaps that apply repo-wide regardless of directory.
+
+# apps/AI-Policy-Rule-Engine is already its own independent git repo
+# (has a GitHub remote) — don't let this root repo swallow it as an
+# embedded/gitlink entry.
+/apps/AI-Policy-Rule-Engine/
+
+# Local databases (contain real application/user data, not fixtures)
+*.db
+*.db-journal
+*.sqlite3
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.cache/
+
+# Node
+node_modules/
+.next/
+
+# Model/HF caches
+.cache/huggingface/
