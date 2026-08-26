@@ -2,5 +2,10 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+.env
+.env.*
+!.env.example
 demo_requests.jsonl
 *.log
+tests/
+.pytest_cache/

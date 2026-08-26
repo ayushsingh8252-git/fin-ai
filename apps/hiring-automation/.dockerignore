@@ -2,6 +2,10 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+.env
+.env.*
+!.env.example
 tests/
 sample_resumes/
 *.log
+.pytest_cache/
