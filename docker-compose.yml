@@ -52,20 +52,106 @@ services:
       TESSERACT_CMD: /usr/bin/tesseract
       CORS_ORIGINS: ${POLICY_CORS_ORIGINS:-http://localhost:3000}
       PUBLIC_BASE_URL: ${POLICY_PUBLIC_BASE_URL:-}
+      # Without this, api/auth.py generates a random per-process JWT signing
+      # key (see its own startup warning) — harmless for a single long-lived
+      # uvicorn process, but breaks token verification the moment a second
+      # process needs to agree on the same key (a restart invalidates every
+      # session; found live during this task's own verification, where a
+      # `docker compose exec` helper process couldn't verify a token the
+      # running server had issued). Override with your own
+      # POLICY_JWT_SECRET_KEY in production; this default is a fixed dev
+      # value, not a secret worth protecting — same class of placeholder as
+      # POSTGRES_PASSWORD below.
+      JWT_SECRET_KEY: ${POLICY_JWT_SECRET_KEY:-4d72c13d60d2a74f2282ef2c5d8e92161b88bc14e26cb0e4efe4a8463877fbad}
     ports:
-      - "8000:8000"
+      # Host-side port is overridable (e.g. POLICY_BACKEND_PORT=8001 when
+      # 8000 is already taken on the host) — the container always listens on
+      # 8000 internally regardless, which is what policy-nginx/policy-frontend
+      # target over the compose network.
+      - "${POLICY_BACKEND_PORT:-8000}:8000"
     volumes:
       - policy_uploads:/app/uploads
       - policy_data:/app/data
+      # HF_HOME (.env) is the relative path ./.cache/huggingface, i.e.
+      # /app/.cache/huggingface here — without this volume every container
+      # recreation re-downloads the embedding/voice models from HuggingFace
+      # Hub (several hundred MB), which is what made the startup healthcheck
+      # flaky on a fresh container. Same pattern as hiring-automation's
+      # hiring_hf_cache volume below.
+      - policy_hf_cache:/app/.cache/huggingface
     depends_on:
       redis:
         condition: service_healthy
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      # /health/ready (not the old bare /health, which is cosmetic — see
+      # apps/AI-Policy-Rule-Engine/backend/app/api/health.py) actually
+      # verifies the primary DB and Redis are reachable, so
+      # "service_healthy" here means "can genuinely serve requests," not
+      # just "the process started" — meaningful for policy-frontend/
+      # policy-nginx's depends_on below.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready')"]
       interval: 10s
       timeout: 5s
+      retries: 5
+      # 60s, not 30s: observed live during this task's own verification —
+      # this container's real startup (embedding model warmup, Pinecone
+      # connection pool, ECAPA-TDNN speaker encoder, a Langfuse connection
+      # attempt that can itself stall waiting for a response) routinely
+      # takes longer than 30s, which was flipping the container to
+      # "unhealthy" before it ever got a chance to serve a request — a false
+      # alarm, not a real problem, but one worth not seeing on every restart.
+      start_period: 60s
+
+  # Real Celery worker for policy-backend's document/URL ingestion — same
+  # image/env as policy-backend (env_file, build context) and the same
+  # uploads/data volumes so it reads files the backend saved and writes to
+  # the same DB; only `command` differs. --pool=solo --concurrency=1: this
+  # pipeline lazy-loads two sizeable ML models as process-global singletons
+  # on first use (BAAI/bge-base-en-v1.5 for every document/URL ingestion,
+  # faster-whisper "base" int8 for audio ingestion — see
+  # apps/AI-Policy-Rule-Engine/backend/app/services/detection.py and
+  # audio_service.py). Celery's default prefork pool forks a process per
+  # concurrency slot, each loading its own copy — concurrency=2 would double
+  # that memory for no throughput benefit on a modest EC2 instance. solo
+  # avoids forking entirely and guarantees exactly one resident copy of each
+  # model; revisit only once real ingestion volume shows this is a
+  # bottleneck, not before.
+  policy-celery-worker:
+    build:
+      context: ./apps/AI-Policy-Rule-Engine/backend
+    restart: unless-stopped
+    env_file:
+      - ./apps/AI-Policy-Rule-Engine/.env
+    environment:
+      DATABASE_URL: sqlite:////app/data/policy_engine.db
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      EPISODIC_DATABASE_URL: postgresql+psycopg2://policy:policy@postgres:5432/policy_episodic
+      TESSERACT_CMD: /usr/bin/tesseract
+    command: celery -A app.worker:celery_app worker --loglevel=info --pool=solo --concurrency=1
+    volumes:
+      - policy_uploads:/app/uploads
+      - policy_data:/app/data
+      - policy_hf_cache:/app/.cache/huggingface
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # `celery inspect ping` round-trips through the actual broker (Redis)
+      # to the worker process and back — a real signal that this worker can
+      # communicate with Redis, not just that the container/Python process
+      # started (a crashed-on-import or Redis-unreachable worker would sit
+      # "Up" forever with no real healthcheck at all otherwise). Uses the
+      # `celery` console script already installed via requirements.txt — no
+      # new dependency.
+      test: ["CMD", "celery", "-A", "app.worker:celery_app", "inspect", "ping", "--timeout", "5"]
+      interval: 15s
+      timeout: 10s
       retries: 5
       start_period: 30s
 
@@ -73,17 +159,38 @@ services:
     build:
       context: ./apps/AI-Policy-Rule-Engine/frontend
       args:
-        # Must be the browser-reachable URL (e.g. http://<ec2-ip>:8000), not
-        # the Docker-internal service name — inlined into the JS bundle at
+        # Must be the browser-reachable URL — inlined into the JS bundle at
         # build time, so changing it later requires a rebuild.
-        NEXT_PUBLIC_API_URL: ${POLICY_PUBLIC_API_URL:-http://localhost:8000}
+        # Use the nginx proxy URL (POLICY_NGINX_PORT, default 80/8080) so all
+        # /api/ calls go through the single public entry point. Do NOT use the
+        # raw backend port here; that bypasses nginx and breaks CORS in browsers.
+        NEXT_PUBLIC_API_URL: ${POLICY_PUBLIC_API_URL:-http://localhost:8080}
         NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "${POLICY_FRONTEND_PORT:-3000}:3000"
     depends_on:
       policy-backend:
         condition: service_healthy
+
+  # Single public entry point for AI-Policy-Rule-Engine in production — see
+  # nginx/policy.conf for routing + the browser-vs-container hostname
+  # rationale. Optional for local dev (policy-frontend:3000 / policy-backend:8000
+  # keep working directly), but this is what an EC2 security group should
+  # actually expose: port 80 (443 later, once you add a cert) instead of
+  # 3000/8000 directly.
+  policy-nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    volumes:
+      - ./nginx/policy.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "${POLICY_NGINX_PORT:-80}:80"
+    depends_on:
+      policy-backend:
+        condition: service_healthy
+      policy-frontend:
+        condition: service_started
 
   # --- ai_interview (Screening Agent landing page) ---
   ai-interview-backend:
@@ -125,4 +232,5 @@ volumes:
   postgres_data:
   policy_uploads:
   policy_data:
+  policy_hf_cache:
   hiring_hf_cache:
