@@ -5,18 +5,12 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { askAssistant } from "@/components/ai-assistant/AIAssistantWidget";
 import { reopenCookieConsent } from "@/components/CookieConsent";
-import { BrandMark } from "@/components/BrandMark";
-import { VoiceCommandButton } from "@/components/VoiceCommandButton";
 import {
-  Database, UserPlus, Brain, Bot, BarChart3, Shield,
-  ArrowRight, Menu, X, Zap, Users, Globe, CheckCircle2,
-  Sparkles, Search, FileText, Cpu, Play, ArrowUpRight, Radio, Pause, SkipForward,
-  MessageSquare, Layers, Server, Cloud, Plug, Share2, CheckSquare,
-  Wallet, CalendarCheck, FileCheck,
-  FolderOpen,
-  Phone, Video, Minus, Plus, ShieldCheck, BadgeCheck, Lock, Calculator,
-  Scale, UserCheck, ClipboardX, ShieldAlert, MousePointer2,
-  Award, Mail, ClipboardList, Target, FileSearch, ChevronDown, BriefcaseBusiness, Radar,
+  Database, UserPlus, Brain, Bot, BarChart3, Shield, ArrowRight, Menu, X, Zap, Users,
+  Globe, CheckCircle2, Search, FileText, Play, ArrowUpRight, Radio, Pause, SkipForward,
+  MessageSquare, Layers, Plug, Wallet, CalendarCheck, FileCheck, Phone, Video,
+  ShieldCheck, Lock, Scale, UserCheck, ClipboardX, ShieldAlert, MousePointer2, Award,
+  Mail, ClipboardList, Target, FileSearch, ChevronDown, BriefcaseBusiness, Radar,
 } from "lucide-react";
 
 /* ── Inline GitHub Icon ── */
@@ -33,21 +27,6 @@ function LinkedinIcon({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor">
       <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.46 10.9v8.37H9.25V10.9H6.46M7.86 6.7a1.63 1.63 0 1 0 1.63 1.63A1.63 1.63 0 0 0 7.86 6.7z" />
-    </svg>
-  );
-}
-
-/* ── Doodle Underline ── */
-function DoodleUnderline({ className = "w-48 text-blue-600" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 200 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path
-        d="M3 11C40 4 90 13 197 6M15 14C65 8 135 12 185 10"
-        stroke="currentColor"
-        strokeWidth="3.5"
-        strokeLinecap="round"
-        className="doodle-path"
-      />
     </svg>
   );
 }
@@ -95,8 +74,8 @@ function FloatingHeroDoodles() {
           className={`absolute pointer-events-auto animate-doodle-float hover:[animation-play-state:paused] group ${d.className}`}
           style={{ animationDelay: d.delay }}
         >
-          <div className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur-sm border border-zinc-200 shadow-sm text-zinc-500 transition-all group-hover:-translate-y-0.5 group-hover:shadow-md group-hover:border-blue-300 group-hover:bg-white group-hover:text-blue-700 cursor-pointer">
-            <span className="text-blue-500 group-hover:text-blue-600">{d.icon}</span>
+          <div className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur-sm border border-zinc-200 shadow-sm text-zinc-500 transition-all group-hover:-translate-y-0.5 group-hover:shadow-md group-hover:border-[#5536c4]/40 group-hover:bg-white group-hover:text-[#5536c4] cursor-pointer">
+            <span className="text-[#5536c4]">{d.icon}</span>
             <span className="text-[11px] font-mono font-semibold tracking-wide">{d.label}</span>
             {/* tiny idle cursor — sells "this is live and clickable" */}
             <motion.span
@@ -113,15 +92,75 @@ function FloatingHeroDoodles() {
   );
 }
 
+/* Serif headline with one italic accent phrase — the landing page's single
+   display style, so every section title reads in the same voice. */
+function SerifTitle({ plain, accent, className = "" }: { plain: string; accent?: string; className?: string }) {
+  return (
+    <h2 className={`[text-wrap:balance] font-serif font-normal tracking-[-0.015em] leading-[1.05] text-[#23201b] ${className}`}>
+      {plain}
+      {accent && (
+        <>
+          {" "}
+          <em className="italic text-[#5536c4]">{accent}</em>
+        </>
+      )}
+    </h2>
+  );
+}
+
+const HOW_IT_WORKS = [
+  {
+    num: "01",
+    step: "Source",
+    title: "Rank every resume against the role",
+    body: "Bulk resumes are parsed, scored against the job's requirements, and shortlisted with the reasons attached.",
+    href: "/hiring-automation",
+    cta: "Open Hiring Automation",
+    icon: FileText,
+  },
+  {
+    num: "02",
+    step: "Call",
+    title: "A voice agent runs the first screen",
+    body: "The Telephonic Agent calls each shortlisted candidate, asks the screening questions, and writes up the call.",
+    href: "/telephonic-agent",
+    cta: "Open Telephonic Agent",
+    icon: Phone,
+  },
+  {
+    num: "03",
+    step: "Interview",
+    title: "Proctored AI interviews, scored",
+    body: "Candidates who pass the call get an adaptive AI interview with eye-gaze and audio proctoring and a scored report.",
+    href: "/screening-agent",
+    cta: "Open Screening Agent",
+    icon: Video,
+  },
+  {
+    num: "04",
+    step: "Decide",
+    title: "People make the final call",
+    body: "Every score, transcript and fraud check lands in the Command Center, where HR approves who moves forward.",
+    href: "/command-center",
+    cta: "Open Command Center",
+    icon: UserCheck,
+  },
+] as const;
+
+const HERO_FACTS = [
+  { value: "5", label: "agents you can run today" },
+  { value: "10+", label: "Indian languages on voice calls" },
+  { value: "8–10", label: "minute average screening call" },
+];
+
 export default function LandingPage() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [archModalOpen, setArchModalOpen] = useState(false);
 
   const navLinks = [
-    { label: "Platform", href: "#platform" },
+    { label: "How it works", href: "#how-it-works" },
     { label: "Capabilities", href: "#capabilities" },
-    { label: "Architecture", href: "#architecture" },
-    { label: "Pricing", href: "#pricing" },
+    { label: "Agents", href: "#architecture" },
   ];
 
   // The mobile menu panel occupies real layout height while open, so it pushes every
@@ -141,13 +180,13 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-zinc-900 overflow-x-hidden bg-white-grid relative selection:bg-blue-500/20">
+    <div className="landing min-h-screen overflow-x-hidden relative selection:bg-[#5536c4]/15">
       {/* ─── NAVIGATION ─── */}
-      <nav className="fixed top-0 left-0 right-0 z-40 bg-white/90 backdrop-blur-md border-b border-zinc-200/80">
+      <nav className="fixed top-0 left-0 right-0 z-40 bg-[#f8f5ef]/80 backdrop-blur-xl border-b border-[#23201b]/[0.07]">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center group">
-            <span className="font-extrabold text-[20px] tracking-tight text-zinc-900 font-sans">
-              AgenticFlow AI
+            <span className="font-serif text-[24px] tracking-[-0.01em] text-[#23201b]">
+              AgenticFlow<span className="italic text-[#5536c4]"> AI</span>
             </span>
           </Link>
 
@@ -156,7 +195,7 @@ export default function LandingPage() {
               <a
                 key={l.label}
                 href={l.href}
-                className="px-3.5 py-1.5 text-[13px] font-medium text-zinc-600 hover:text-zinc-900 transition-colors rounded-md hover:bg-zinc-100/80"
+                className="px-3.5 py-1.5 text-[13.5px] font-medium text-[#4e4a41] hover:text-[#23201b] transition-colors rounded-full hover:bg-[#23201b]/[0.05]"
               >
                 {l.label}
               </a>
@@ -165,29 +204,21 @@ export default function LandingPage() {
 
           <div className="hidden lg:flex items-center gap-1">
             <Link
-              href="/recruitment"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold text-zinc-800 rounded-md hover:bg-zinc-100 transition-colors"
-            >
-              <BriefcaseBusiness className="w-4 h-4 text-blue-600" />
-              Recruitment
-            </Link>
-            <Link
               href="/command-center"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium text-zinc-600 rounded-md hover:bg-zinc-100 hover:text-zinc-900 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[13.5px] font-medium text-[#4e4a41] rounded-full hover:bg-[#23201b]/[0.05] hover:text-[#23201b] transition-colors"
             >
-              <Radar className="w-4 h-4 text-zinc-400" />
               HR Command Center
             </Link>
             <Link
               href="/recruitment"
-              className="ml-2 text-[13px] font-semibold bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors shadow-sm inline-flex items-center gap-1.5"
+              className="ml-2 text-[13.5px] font-medium bg-[#23201b] text-[#fffdf9] pl-4 pr-3.5 py-2 rounded-full hover:bg-black transition-colors inline-flex items-center gap-1.5"
             >
-              Try all features free
+              Try it free
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          <button onClick={() => setMobileMenu(!mobileMenu)} className="lg:hidden p-2 text-zinc-700">
+          <button onClick={() => setMobileMenu(!mobileMenu)} className="lg:hidden p-2 text-[#23201b]" aria-label="Toggle menu">
             {mobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
@@ -198,30 +229,30 @@ export default function LandingPage() {
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              className="lg:hidden relative bg-white border-b border-zinc-200 px-6 pb-5 overflow-hidden"
+              className="lg:hidden relative bg-[#f8f5ef] border-b border-[#23201b]/10 px-6 pb-5 overflow-hidden"
             >
               {navLinks.map((l) => (
                 <a
                   key={l.label}
                   href={l.href}
                   onClick={(e) => handleMobileNavClick(e, l.href)}
-                  className="block py-2 text-sm text-zinc-700 hover:text-blue-600 font-medium"
+                  className="block py-2 text-sm text-[#4e4a41] hover:text-[#5536c4] font-medium"
                 >
                   {l.label}
                 </a>
               ))}
-              <div className="pt-2 border-t border-zinc-100 mt-2 space-y-1">
-                <Link href="/recruitment" className="flex items-center gap-2 py-2 text-sm font-semibold text-zinc-800">
-                  <BriefcaseBusiness className="w-4 h-4 text-blue-600" /> Recruitment
+              <div className="pt-2 border-t border-[#23201b]/10 mt-2 space-y-1">
+                <Link href="/recruitment" className="flex items-center gap-2 py-2 text-sm font-medium text-[#23201b]">
+                  <BriefcaseBusiness className="w-4 h-4 text-[#5536c4]" /> Recruitment
                 </Link>
-                <Link href="/command-center" className="flex items-center gap-2 py-2 text-sm font-medium text-zinc-700">
-                  <Radar className="w-4 h-4 text-zinc-400" /> HR Command Center
+                <Link href="/command-center" className="flex items-center gap-2 py-2 text-sm font-medium text-[#4e4a41]">
+                  <Radar className="w-4 h-4 text-[#8d8577]" /> HR Command Center
                 </Link>
                 <Link
                   href="/recruitment"
-                  className="mt-1 block text-sm font-bold bg-blue-600 text-white px-4 py-2.5 rounded-lg text-center"
+                  className="mt-1 block text-sm font-medium bg-[#23201b] text-[#fffdf9] px-4 py-2.5 rounded-full text-center"
                 >
-                  Try all features free
+                  Try it free
                 </Link>
               </div>
             </motion.div>
@@ -230,75 +261,125 @@ export default function LandingPage() {
       </nav>
 
       {/* ─── HERO SECTION ─── */}
-      <section id="platform" className="relative pt-20 pb-10 md:pt-28 md:pb-16 overflow-hidden z-10">
+      <section id="platform" className="landing-hero relative pt-28 pb-16 md:pt-36 md:pb-24 overflow-hidden z-10">
         <div className="max-w-6xl mx-auto px-6">
-          <div className="grid lg:grid-cols-[1fr_440px] gap-12 items-start">
+          <div className="grid lg:grid-cols-[1fr_440px] gap-14 items-center">
             {/* Left Column */}
             <div className="relative">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-zinc-200 bg-zinc-50 mb-6">
-                <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                <span className="text-[12px] font-medium text-zinc-600">Open for testing — every feature is free to try</span>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#f1ecdf] mb-7">
+                <span className="relative flex w-2 h-2">
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-60 animate-ping" />
+                  <span className="relative inline-flex w-2 h-2 rounded-full bg-emerald-500" />
+                </span>
+                <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#4e4a41]">Open for testing · every feature free</span>
               </div>
 
-              <h1 className="text-[clamp(2.1rem,4.6vw,3.6rem)] font-extrabold leading-[1.08] tracking-tight text-zinc-900 mb-6">
-                Autonomous AI{" "}
-                <span className="relative inline-block text-blue-600">
-                  Agent Orchestration
-                  <DoodleUnderline className="absolute left-0 -bottom-2.5 w-full text-blue-600" />
-                </span>
-                <br />
-                Platform
+              <h1 className="[text-wrap:balance] font-serif font-normal text-[clamp(2.7rem,6vw,4.6rem)] leading-[1.02] tracking-[-0.02em] text-[#23201b] mb-7">
+                AI agents that run hiring and policy work,{" "}
+                <em className="italic text-[#5536c4]">end to end.</em>
               </h1>
 
-              <p className="text-[16px] text-zinc-600 leading-relaxed mb-10 max-w-lg">
-                Automate complex enterprise policy extraction, orchestrate autonomous multi-agent reasoning, index document vectors with hybrid RAG, and execute deterministic actions.
+              <p className="text-[17px] text-[#4e4a41] leading-relaxed mb-10 max-w-lg">
+                Screen resumes, call and interview candidates, catch fraud, and answer policy questions
+                from your own documents — with a person approving every decision that matters.
               </p>
 
               <div className="flex flex-wrap items-center gap-3">
                 <Link
                   href="/recruitment"
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl text-[14px] font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-md shadow-blue-600/20 transition-all"
+                  className="inline-flex items-center gap-2 pl-6 pr-5 py-3.5 rounded-full text-[15px] font-medium bg-[#23201b] text-[#fffdf9] hover:bg-black shadow-[0_10px_30px_-12px_rgba(35,32,27,0.6)] transition-all hover:-translate-y-0.5"
                 >
                   <span>Try all features free</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link
                   href="/command-center"
-                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl text-[14px] font-semibold border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50 transition-all"
+                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-full text-[15px] font-medium bg-[#f1ecdf] text-[#23201b] hover:bg-[#e8e1d0] transition-all hover:-translate-y-0.5"
                 >
-                  <Radar className="w-4 h-4 text-zinc-500" />
+                  <Radar className="w-4 h-4 text-[#5536c4]" />
                   <span>HR Command Center</span>
                 </Link>
               </div>
-              <p className="mt-3 text-[13px] text-zinc-500">Free to test · Google sign-in · No credit card required</p>
+              <p className="mt-4 text-[13px] text-[#8d8577]">Free to test · Google sign-in · No credit card required</p>
 
               <FloatingHeroDoodles />
             </div>
 
             {/* Right Column: Hero Agent Matrix */}
             <div className="hidden lg:block relative">
-              <HeroAgentMatrixDynamic />
+              <div className="absolute -inset-10 bg-[radial-gradient(closest-side,rgba(124,84,255,0.16),transparent)] pointer-events-none" />
+              <div className="relative">
+                <HeroAgentMatrixDynamic />
+              </div>
             </div>
+          </div>
+
+          {/* Fact strip — every number here is backed by a live card further down */}
+          <div className="mt-20 grid sm:grid-cols-3 border-y border-[#23201b]/10 divide-y sm:divide-y-0 sm:divide-x divide-[#23201b]/10">
+            {HERO_FACTS.map((f) => (
+              <div key={f.label} className="py-6 sm:px-8 first:sm:pl-0 flex items-baseline gap-3">
+                <span className="font-serif text-[44px] leading-none text-[#23201b]">{f.value}</span>
+                <span className="text-[13.5px] text-[#4e4a41] leading-snug">{f.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── HOW IT WORKS ─── */}
+      <section id="how-it-works" className="py-24 md:py-28 relative z-10">
+        <div className="max-w-6xl mx-auto px-6">
+          <SectionHeader
+            badge="01 · How it works"
+            title="From a pile of resumes to"
+            accent="a decision you trust"
+            subtitle="Four agents hand work to each other. You step in only where judgment is needed."
+          />
+
+          <div className="mt-16 grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {HOW_IT_WORKS.map((s) => {
+              const Icon = s.icon;
+              return (
+                <Link
+                  key={s.num}
+                  href={s.href}
+                  className="group relative flex flex-col rounded-[1.75rem] bg-[#fffdf9] border border-[#23201b]/[0.08] p-6 transition-all duration-300 hover:-translate-y-1 hover:border-[#5536c4]/30 hover:shadow-[0_28px_48px_-28px_rgba(85,54,196,0.35)]"
+                >
+                  <div className="flex items-center justify-between mb-10">
+                    <span className="text-[11px] font-mono uppercase tracking-[0.15em] text-[#8d8577]">
+                      {s.num} · {s.step}
+                    </span>
+                    <span className="w-9 h-9 rounded-full bg-[#f1ecdf] flex items-center justify-center text-[#5536c4] transition-colors group-hover:bg-[#5536c4] group-hover:text-white">
+                      <Icon className="w-4 h-4" />
+                    </span>
+                  </div>
+                  <h3 className="font-serif text-[24px] leading-[1.1] text-[#23201b] mb-3">{s.title}</h3>
+                  <p className="text-[13.5px] text-[#4e4a41] leading-relaxed mb-6">{s.body}</p>
+                  <span className="mt-auto inline-flex items-center gap-1.5 text-[13px] font-medium text-[#23201b] group-hover:text-[#5536c4] transition-colors">
+                    {s.cta}
+                    <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>
 
       {/* ─── CAPABILITIES BENTO GRID ─── */}
-      <section id="capabilities" className="py-24 relative z-10 border-t border-zinc-200/80 bg-zinc-50/50">
+      <section id="capabilities" className="py-24 md:py-28 relative z-10 bg-[#f3efe7] border-y border-[#23201b]/[0.06]">
         <div className="max-w-6xl mx-auto px-6">
           <SectionHeader
-            badge="Platform Capabilities"
-            title="Intelligent Agents for Modern Teams"
-            subtitle="Automated candidate outreach, voice screening, credential verification, and instant policy intelligence."
+            badge="02 · Capabilities"
+            title="Every agent here is"
+            accent="live and testable"
+            subtitle="Candidate outreach, voice screening, interviews, fraud checks and policy answers — open any of them and try it."
           />
 
-          {/* ── Working today — tested end-to-end against the real backend.
-              Paired by actual shape instead of arbitrary spans: RAG, Screening,
-              and the Hiring Orchestration Layer all have a wide content+sidebar
-              layout, so each gets the full row; Fraud Detection and Telephonic
-              are both simple single-column cards, so they sit side by side at
-              equal width — every row has cards that genuinely match. ── */}
-          <div className="grid md:grid-cols-2 gap-8 mt-16 items-stretch">
+          {/* Paired by actual shape: RAG, Screening, and the Orchestration Layer
+              have a wide content+sidebar layout, so each gets the full row;
+              Fraud Detection and Telephonic sit side by side. */}
+          <div className="grid md:grid-cols-2 gap-6 mt-16 items-stretch">
             <div className="md:col-span-2">
               <AutomationCardInteractive />
             </div>
@@ -310,29 +391,7 @@ export default function LandingPage() {
             <div className="md:col-span-2">
               <RAGCardInteractive />
             </div>
-          </div>
-
-          {/* Divider: everything below is an illustrative preview, not wired live */}
-          <div className="flex items-center justify-center gap-4 pt-10 pb-2">
-            <div className="h-px flex-1 bg-gradient-to-r from-transparent to-zinc-200" />
-            <div className="shrink-0 flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-zinc-200">
-              <FileSearch className="w-3.5 h-3.5 text-zinc-400" />
-              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500">More Capabilities</span>
-              <span className="hidden sm:inline text-[10px] text-zinc-400 font-medium normal-case">· illustrative previews</span>
-            </div>
-            <div className="h-px flex-1 bg-gradient-to-l from-transparent to-zinc-200" />
-          </div>
-
-          {/* ── Illustrative previews — three equal cards up top, then
-              Integrations spans full width since its content (a wrapped row
-              of brand chips) reads better wide than squeezed into a third
-              column. ── */}
-          <div className="grid md:grid-cols-3 gap-8 items-start">
-            <OnboardingCardInteractive />
-            <KnowledgeCardInteractive />
-            <SecurityCardWhite />
-
-            <div className="md:col-span-3">
+            <div className="md:col-span-2">
               <IntegrationsCardInteractive />
             </div>
           </div>
@@ -340,12 +399,13 @@ export default function LandingPage() {
       </section>
 
       {/* ─── AGENT ORCHESTRATOR ─── */}
-      <section id="architecture" className="py-24 border-t border-zinc-200/80 bg-white overflow-hidden">
+      <section id="architecture" className="py-24 md:py-28 overflow-hidden relative z-10">
         <div className="max-w-6xl mx-auto px-6">
           <SectionHeader
-            badge="Agent Orchestrator"
-            title="Every Agent, Mapped to What It Actually Does"
-            subtitle="From foundational retrieval engines to outcome-facing automation — the full roster powering AgenticFlow AI."
+            badge="03 · Agents"
+            title="Every agent, mapped to"
+            accent="what it actually does"
+            subtitle="From the retrieval engines underneath to the agents candidates and HR actually see."
           />
         </div>
         <div className="max-w-[1360px] mx-auto px-6 mt-16">
@@ -356,24 +416,30 @@ export default function LandingPage() {
       {/* ─── ARCHITECTURE MODAL WITH BURNING LINES ─── */}
       <BurningArchitectureModal isOpen={archModalOpen} onClose={() => setArchModalOpen(false)} />
 
-      {/* ─── THE MATH: COST COMPARISON ─── */}
-      <section id="pricing" className="py-28 border-t border-zinc-200/80 bg-gradient-to-b from-white to-blue-50/40 relative">
-        <div className="max-w-4xl mx-auto px-6 relative z-10">
-          <SectionHeader
-            badge="The Math"
-            title="What 100 first-round screenings actually cost"
-            subtitle="Compare the full manual process: sourcing, screening, coordination, and interviews against AgenticFlow AI."
+      {/* ─── CLOSING CTA ─── */}
+      <section className="py-24 md:py-32 relative z-10 border-t border-[#23201b]/[0.06]">
+        <div className="max-w-3xl mx-auto px-6 text-center">
+          <SerifTitle
+            plain="Start with one open role."
+            accent="See it work today."
+            className="text-[clamp(2.4rem,5.4vw,4rem)]"
           />
-
-          <MathComparisonCard />
-
-          <div className="mt-20">
-            <CostCalculator />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 mt-10 text-[12px] text-zinc-500">
-            <span className="flex items-center gap-1.5"><BadgeCheck className="w-3.5 h-3.5 text-emerald-600" /> Free while in testing — no billing is set up yet</span>
-            <span className="flex items-center gap-1.5"><Lock className="w-3.5 h-3.5 text-emerald-600" /> No credit card required</span>
+          <p className="text-[16px] text-[#4e4a41] mt-6 max-w-md mx-auto leading-relaxed">
+            Create a job, add a few resumes, and watch the agents take it from shortlist to interview.
+          </p>
+          <div className="mt-10 flex flex-wrap justify-center gap-3">
+            <Link
+              href="/recruitment"
+              className="inline-flex items-center gap-2 pl-6 pr-5 py-3.5 rounded-full text-[15px] font-medium bg-[#23201b] text-[#fffdf9] hover:bg-black transition-all hover:-translate-y-0.5"
+            >
+              Open Recruitment <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href="/rag"
+              className="inline-flex items-center gap-2 px-5 py-3.5 rounded-full text-[15px] font-medium bg-[#f1ecdf] text-[#23201b] hover:bg-[#e8e1d0] transition-all hover:-translate-y-0.5"
+            >
+              <Database className="w-4 h-4 text-[#5536c4]" /> Ask your policies
+            </Link>
           </div>
         </div>
       </section>
@@ -384,72 +450,59 @@ export default function LandingPage() {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   SITE FOOTER — company-wide sitemap footer. Column items are static
-   labels, not routes: most of the pages they name (Blogs, Careers,
-   Glossary, Terms, Privacy, …) don't exist in this POC, so they're
-   deliberately non-interactive rather than linking to nowhere.
+   SITE FOOTER — only links to routes that exist. Dark band with a
+   violet glow and an oversized serif wordmark.
    ═══════════════════════════════════════════════════════════════ */
 
-const FOOTER_COLUMNS = [
-  { title: "Features", items: ["RAG Workspace", "Rule Extraction", "Knowledge Graph", "Fraud Detection"] },
-  { title: "For Organization", items: ["AI Interviews", "Telephonic Agent", "Hiring Automation", "Employee Onboarding"] },
-  { title: "Company", items: ["About Us", "Blogs", "Pricing", "Careers", "Glossary", "Contact Us", "Schedule Demo"] },
-  { title: "Industry Usecase", items: ["Technical Hiring", "Campus Hiring", "GCC Hiring", "Staff Hiring"] },
-  { title: "Policies", items: ["Terms and Conditions", "Privacy Policy"] },
+const FOOTER_LINKS = [
+  { label: "Recruitment", href: "/recruitment" },
+  { label: "HR Command Center", href: "/command-center" },
+  { label: "Telephonic Agent", href: "/telephonic-agent" },
+  { label: "Screening Agent", href: "/screening-agent" },
+  { label: "Fraud Detection", href: "/fraud-detection" },
+  { label: "Policy RAG", href: "/rag" },
 ] as const;
 
 function SiteFooter() {
   return (
-    <footer className="border-t border-zinc-200 bg-zinc-950 text-zinc-400">
-      <div className="max-w-6xl mx-auto px-6 py-16">
-        <div className="grid lg:grid-cols-[280px_1fr] gap-12">
-          <div>
-            <Link href="/" className="flex items-center mb-4">
-              <span className="font-extrabold text-[20px] tracking-tight text-white font-sans">
-                AgenticFlow AI
-              </span>
-            </Link>
-            <p className="text-[13px] text-zinc-400 leading-relaxed max-w-xs mb-5">
-              We empower organizations with an AI-driven platform for grounded policy intelligence and scalable, agentic hiring workflows.
-            </p>
-            <div className="flex items-center gap-2">
-              <a
-                href="https://www.linkedin.com/in/ayush-singh-aiml/"
-                target="_blank"
-                rel="noreferrer"
-                title="Ayush Singh - LinkedIn"
-                className="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
-              >
-                <LinkedinIcon className="w-4 h-4" />
-              </a>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-8">
-            {FOOTER_COLUMNS.map((col) => (
-              <div key={col.title}>
-                <div className="text-[11px] font-mono font-bold text-zinc-500 uppercase tracking-wider mb-3.5">{col.title}</div>
-                <ul className="space-y-2.5">
-                  {col.items.map((item) => (
-                    <li key={item} className="text-[13px] text-zinc-400">{item}</li>
-                  ))}
-                </ul>
-              </div>
+    <footer className="landing-footer relative overflow-hidden isolate bg-[#09070f] text-[#d6cfea]">
+      <div className="max-w-6xl mx-auto px-6 pt-16">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <nav className="flex flex-wrap gap-x-6 gap-y-2">
+            {FOOTER_LINKS.map((l) => (
+              <Link key={l.href} href={l.href} className="text-[14px] text-[#d6cfea] hover:text-white transition-colors">
+                {l.label}
+              </Link>
             ))}
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-14 pt-6 border-t border-white/10">
-          <p className="text-[12px] text-zinc-500 font-mono">
-            AgenticFlow AI · Autonomous AI Platform · © {new Date().getFullYear()}
-          </p>
-          <button
-            onClick={() => reopenCookieConsent()}
-            className="text-[12px] text-zinc-500 hover:text-zinc-300 transition-colors font-medium"
+          </nav>
+          <a
+            href="https://www.linkedin.com/in/ayush-singh-aiml/"
+            target="_blank"
+            rel="noreferrer"
+            title="Ayush Singh - LinkedIn"
+            className="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-[#d6cfea] hover:text-white hover:bg-white/10 transition-colors"
           >
-            Cookie Preferences
-          </button>
+            <LinkedinIcon className="w-4 h-4" />
+          </a>
         </div>
+      </div>
+
+      <div className="relative select-none text-center pointer-events-none" aria-hidden>
+        <div className="landing-footer-word font-serif leading-[0.86] tracking-[-0.02em] text-[clamp(5rem,19vw,17rem)] mt-10 pb-[0.12em]">
+          AgenticFlow
+        </div>
+      </div>
+
+      <div className="relative max-w-6xl mx-auto px-6 pb-8 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-white/10">
+        <p className="text-[11px] text-[#9a90b8] font-mono uppercase tracking-[0.15em]">
+          © {new Date().getFullYear()} AgenticFlow AI
+        </p>
+        <button
+          onClick={() => reopenCookieConsent()}
+          className="text-[11px] text-[#9a90b8] hover:text-white transition-colors font-mono uppercase tracking-[0.15em]"
+        >
+          Cookie Preferences
+        </button>
       </div>
     </footer>
   );
@@ -912,16 +965,14 @@ function BurningArchitectureModal({ isOpen, onClose }: { isOpen: boolean; onClos
   );
 }
 
-function SectionHeader({ badge, title, subtitle }: { badge: string; title: string; subtitle?: string }) {
+function SectionHeader({ badge, title, accent, subtitle }: { badge: string; title: string; accent?: string; subtitle?: string }) {
   return (
-    <div className="text-center max-w-xl mx-auto">
-      <span className="text-xs font-mono uppercase tracking-widest text-blue-600 font-semibold px-2.5 py-1 rounded bg-blue-50 border border-blue-200">
+    <div className="text-center max-w-2xl mx-auto">
+      <span className="text-[11px] font-mono uppercase tracking-[0.15em] text-[#8d8577]">
         {badge}
       </span>
-      <h2 className="text-[clamp(1.6rem,3vw,2.2rem)] font-extrabold text-zinc-900 tracking-tight mt-4">
-        {title}
-      </h2>
-      {subtitle && <p className="text-zinc-600 text-[15px] mt-2 leading-relaxed">{subtitle}</p>}
+      <SerifTitle plain={title} accent={accent} className="text-[clamp(2.2rem,4.6vw,3.5rem)] mt-4" />
+      {subtitle && <p className="text-[#4e4a41] text-[16px] mt-5 leading-relaxed max-w-xl mx-auto">{subtitle}</p>}
     </div>
   );
 }
@@ -1154,7 +1205,7 @@ function RAGCardInteractive() {
             </div>
             <WorkingBadge />
           </div>
-          <h3 className="text-[16px] font-bold text-zinc-900 mb-1.5">Enterprise RAG Engine</h3>
+          <h3 className="font-serif text-[26px] leading-tight text-[#23201b] mb-1.5">Enterprise RAG Engine</h3>
           <p className="text-[12.5px] text-zinc-600 leading-relaxed mb-4">
             Semantic vector search across PDFs, policies, and emails.
           </p>
@@ -1184,7 +1235,7 @@ function RAGCardInteractive() {
 
         <Link
           href="/rag"
-          className="mt-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-[13px] font-bold hover:bg-blue-700 transition-colors shadow-sm"
+          className="mt-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#23201b] text-[#fffdf9] text-[13px] font-medium hover:bg-black transition-colors"
         >
           Open RAG Engine <ArrowRight className="w-3.5 h-3.5" />
         </Link>
@@ -1208,98 +1259,6 @@ function RAGCardInteractive() {
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-function OnboardingCardInteractive() {
-  const steps = [
-    { name: "Single Sign-On & Email", done: true },
-    { name: "Workspace & Team Access", done: true },
-    { name: "Hardware & Welcome Guide", done: false },
-  ];
-
-  return (
-    <div className="cpu-burn-card h-full flex flex-col justify-between">
-      <div>
-        <div className="flex items-center justify-between mb-4">
-          <div className="card-icon-badge">
-            <UserPlus className="w-5 h-5" />
-          </div>
-          <WorkingBadge />
-        </div>
-
-        <h3 className="text-[15px] font-bold text-zinc-900 mb-1">One-Click Onboarding</h3>
-        <p className="text-[12px] text-zinc-600 leading-relaxed mb-4">
-          Auto-provision accounts, credentials, and access.
-        </p>
-
-        <div className="space-y-1.5">
-          {steps.map((s) => (
-            <div key={s.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-zinc-50 border border-zinc-200/80">
-              <span className="text-[11px] text-zinc-700 font-medium">{s.name}</span>
-              <span className="text-[10px] font-mono flex items-center gap-1">
-                {s.done ? (
-                  <span className="text-emerald-600 font-bold flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Ready
-                  </span>
-                ) : (
-                  <span className="text-blue-600 font-semibold animate-pulse">In progress</span>
-                )}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <Link
-        href="/onboarding"
-        className="mt-4 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-[12.5px] font-bold hover:bg-blue-700 transition-colors shadow-sm"
-      >
-        <Play className="w-3.5 h-3.5 fill-white" /> Launch Onboarding
-      </Link>
-    </div>
-  );
-}
-
-function KnowledgeCardInteractive() {
-  const categories = [
-    { title: "Meeting Summaries", desc: "Automated takeaways" },
-    { title: "Handbook & FAQs", desc: "Always up-to-date" },
-    { title: "Knowledge Graph", desc: "Cross-team search" },
-  ];
-
-  return (
-    <div className="cpu-burn-card h-full flex flex-col justify-between">
-      <div>
-        <div className="flex items-center justify-between mb-4">
-          <div className="card-icon-badge">
-            <Brain className="w-5 h-5" />
-          </div>
-          <WorkingBadge />
-        </div>
-
-        <h3 className="text-[15px] font-bold text-zinc-900 mb-1">Company Knowledge Hub</h3>
-        <p className="text-[12px] text-zinc-600 leading-relaxed mb-4">
-          Turn documents, transcripts, and wikis into instant answers.
-        </p>
-
-        <div className="space-y-1.5">
-          {categories.map((c) => (
-            <div key={c.title} className="flex items-center justify-between px-3 py-2 rounded-lg bg-zinc-50 border border-zinc-200/80">
-              <span className="text-[11px] font-bold text-zinc-800">{c.title}</span>
-              <span className="text-[10px] text-zinc-500">{c.desc}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <Link
-        href="/knowledge"
-        className="mt-4 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-[12.5px] font-bold hover:bg-blue-700 transition-colors shadow-sm"
-      >
-        <ArrowRight className="w-3.5 h-3.5" /> Explore Knowledge Hub
-      </Link>
     </div>
   );
 }
@@ -1343,7 +1302,7 @@ function AutomationCardInteractive() {
               </Link>
             </div>
           </div>
-          <h3 className="text-[16px] font-bold text-zinc-900 mb-2">Enterprise Orchestration Layer</h3>
+          <h3 className="font-serif text-[26px] leading-tight text-[#23201b] mb-2">Enterprise Orchestration Layer</h3>
           <p className="text-[13px] text-zinc-600 leading-relaxed mb-5">
             One agent runs the full hiring pipeline — reasoning, tool calls, and human approval — end to end.
           </p>
@@ -1401,7 +1360,7 @@ function FraudDetectionCard() {
           <WorkingBadge />
         </div>
 
-        <h3 className="text-[16px] font-bold text-zinc-900 mb-1">Autonomous Fraud Detection</h3>
+        <h3 className="font-serif text-[26px] leading-tight text-[#23201b] mb-1">Autonomous Fraud Detection</h3>
         <p className="text-[12.5px] text-zinc-600 leading-relaxed mb-4">
           Catches duplicate identities and fabricated credentials across the employee lifecycle.
         </p>
@@ -1434,7 +1393,7 @@ function FraudDetectionCard() {
 
       <Link
         href="/fraud-detection"
-        className="mt-auto flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-[13px] font-bold hover:bg-blue-700 transition-colors shadow-sm"
+        className="mt-auto flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#23201b] text-[#fffdf9] text-[13px] font-medium hover:bg-black transition-colors"
       >
         <ShieldCheck className="w-4 h-4" /> Launch Fraud Detection
       </Link>
@@ -1459,7 +1418,7 @@ function TelephonicAgentCard() {
           </div>
           <WorkingBadge />
         </div>
-        <h3 className="text-[16px] font-bold text-zinc-900 mb-1">Telephonic Agent</h3>
+        <h3 className="font-serif text-[26px] leading-tight text-[#23201b] mb-1">Telephonic Agent</h3>
         <p className="text-[12.5px] text-zinc-500 mb-4">Autonomous voice screening with telephony & WhatsApp.</p>
 
         <div className="p-3.5 bg-zinc-50 border border-zinc-200 rounded-xl mb-4">
@@ -1487,7 +1446,7 @@ function TelephonicAgentCard() {
 
       <Link
         href="/telephonic-agent"
-        className="mt-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-[13px] font-bold hover:bg-blue-700 transition-colors shadow-sm"
+        className="mt-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#23201b] text-[#fffdf9] text-[13px] font-medium hover:bg-black transition-colors"
       >
         <Phone className="w-3.5 h-3.5" /> Start Telephonic Agent
       </Link>
@@ -1518,7 +1477,7 @@ function ScreeningAgentCard() {
               </div>
               <WorkingBadge />
             </div>
-            <h3 className="text-[16px] font-bold text-zinc-900 mb-1">3D Avatar Screening Agent</h3>
+            <h3 className="font-serif text-[26px] leading-tight text-[#23201b] mb-1">3D Avatar Screening Agent</h3>
             <p className="text-[12.5px] text-zinc-500 mb-4">AI video interviews with live eye-gaze & audio proctoring.</p>
 
             <div className="flex flex-wrap gap-2 mb-4">
@@ -1533,7 +1492,7 @@ function ScreeningAgentCard() {
 
           <Link
             href="/screening-agent"
-            className="mt-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-[13px] font-bold hover:bg-blue-700 transition-colors shadow-sm"
+            className="mt-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#23201b] text-[#fffdf9] text-[13px] font-medium hover:bg-black transition-colors"
           >
             <Video className="w-3.5 h-3.5" /> Launch Screening Agent
           </Link>
@@ -1548,48 +1507,6 @@ function ScreeningAgentCard() {
           ))}
         </div>
       </div>
-    </div>
-  );
-}
-
-function SecurityCardWhite() {
-  const securityItems = [
-    "Role-Based Access Control (RBAC)",
-    "Encrypted Vault & Audio Storage",
-    "Proctoring Logs & Audit Trails",
-  ];
-
-  return (
-    <div className="cpu-burn-card h-full flex flex-col justify-between">
-      <div>
-        <div className="flex items-center justify-between mb-4">
-          <div className="card-icon-badge">
-            <Shield className="w-5 h-5" />
-          </div>
-          <WorkingBadge />
-        </div>
-
-        <h3 className="text-[15px] font-bold text-zinc-900 mb-1">Enterprise Privacy & Security</h3>
-        <p className="text-[12px] text-zinc-600 leading-relaxed mb-4">
-          Encryption, compliance boundaries, and verified governance.
-        </p>
-
-        <div className="space-y-1.5">
-          {securityItems.map((item) => (
-            <div key={item} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-zinc-50 border border-zinc-200/80 text-[11px] font-medium text-zinc-700">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>{item}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <Link
-        href="/security"
-        className="mt-4 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-[12.5px] font-bold hover:bg-blue-700 transition-colors shadow-sm"
-      >
-        <FolderOpen className="w-3.5 h-3.5" /> View Security Controls
-      </Link>
     </div>
   );
 }
@@ -1614,7 +1531,7 @@ function IntegrationsCardInteractive() {
           </div>
           <WorkingBadge />
         </div>
-        <h3 className="text-[16px] font-bold text-zinc-900 mb-1">Production Integrated Tools</h3>
+        <h3 className="font-serif text-[26px] leading-tight text-[#23201b] mb-1">Production Integrated Tools</h3>
         <p className="text-[12.5px] text-zinc-600 leading-relaxed mb-4">
           Live enterprise integrations actively executing across the platform:
         </p>
@@ -1639,209 +1556,10 @@ function IntegrationsCardInteractive() {
 
       <Link
         href="/command-center"
-        className="mt-4 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-[13px] font-bold hover:bg-blue-700 transition-colors shadow-sm self-start"
+        className="mt-4 flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#23201b] text-[#fffdf9] text-[13px] font-medium hover:bg-black transition-colors self-start"
       >
         <ArrowRight className="w-3.5 h-3.5" /> Open HR Command Center
       </Link>
-    </div>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════════
-   THE MATH — cost comparison + interactive usage calculator
-
-   Every number below is derived from the same per-unit prices the
-   calculator uses (CALC_PRICES) and from the Telephonic Agent / Screening
-   Agent capability cards above, rather than being hardcoded independently —
-   so "the math" and "the calculator" can never drift apart.
-   ═══════════════════════════════════════════════════════════ */
-
-const CALC_PRICES = { standard: 250, deep: 450, structured: 90, voice: 60 };
-const CALC_BONUS_THRESHOLD = 15000;
-const CALC_BONUS_RATE = 0.05;
-
-const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
-
-// A first-round screen here = one Telephonic Agent voice call (replaces the
-// recruiter's initial phone screen) + one Screening Agent AI Standard
-// Interview (replaces the hiring manager's first-round interview).
-const MATH_CANDIDATES = 100;
-const MATH_RECRUITER_RATE = 500; // ₹/hr — sourcing, phone screens, scheduling & coordination
-const MATH_ENGINEER_RATE = 1200; // ₹/hr — conducting + scoring first-round interviews
-const MATH_RECRUITER_HOURS = 140; // 84 min/candidate: sourcing + phone screen + coordination, for 100 candidates
-const MATH_ENGINEER_HOURS = 110; // 66 min/candidate: first-round interview + scorecard, for 100 candidates
-const MATH_MANUAL_COST = MATH_RECRUITER_HOURS * MATH_RECRUITER_RATE + MATH_ENGINEER_HOURS * MATH_ENGINEER_RATE;
-const MATH_AI_COST_PER_CANDIDATE = CALC_PRICES.voice + CALC_PRICES.standard;
-const MATH_AI_COST = MATH_CANDIDATES * MATH_AI_COST_PER_CANDIDATE;
-const MATH_SAVINGS = MATH_MANUAL_COST - MATH_AI_COST;
-const MATH_SAVINGS_PCT = Math.round((MATH_SAVINGS / MATH_MANUAL_COST) * 100);
-
-function MathComparisonCard() {
-  return (
-    <div className="relative mt-8 rounded-[2rem] overflow-hidden p-8 sm:p-12 text-center bg-gradient-to-br from-blue-600 via-blue-600 to-sky-500 shadow-2xl shadow-blue-600/25">
-      <div className="absolute -top-24 -right-24 w-72 h-72 bg-white/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-white/10 rounded-full blur-3xl pointer-events-none" />
-
-      <div className="relative">
-        <div className="text-[11px] font-mono font-bold uppercase tracking-widest text-blue-100 mb-3">
-          Manual vs. AgenticFlow AI · {MATH_CANDIDATES} candidates
-        </div>
-        <p className="text-[19px] sm:text-[26px] font-bold text-white mb-8 leading-snug">
-          You spend <span className="line-through decoration-2 decoration-orange-200/80 text-orange-100">{inr(MATH_MANUAL_COST)}</span> doing this by hand.
-        </p>
-
-        <div className="grid sm:grid-cols-3 gap-4 max-w-2xl mx-auto">
-          <div className="p-5 rounded-2xl bg-white/5 ring-1 ring-white/10">
-            <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">{inr(MATH_MANUAL_COST)}</div>
-            <div className="text-[13px] font-bold text-blue-50 mt-1.5">Manual cost</div>
-            <div className="text-[11px] text-blue-100/80 mt-0.5">{MATH_RECRUITER_HOURS} recruiter hrs + {MATH_ENGINEER_HOURS} engineer hrs</div>
-          </div>
-          <div className="p-5 rounded-2xl bg-white/15 ring-1 ring-white/25 shadow-lg shadow-black/10">
-            <div className="text-2xl sm:text-3xl font-extrabold text-emerald-300 font-mono">{inr(MATH_AI_COST)}</div>
-            <div className="text-[13px] font-bold text-white mt-1.5">AgenticFlow AI cost</div>
-            <div className="text-[11px] text-blue-100/80 mt-0.5">Telephonic Agent + Screening Agent, end to end</div>
-          </div>
-          <div className="p-5 rounded-2xl bg-white/5 ring-1 ring-white/10">
-            <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">{inr(MATH_SAVINGS)}</div>
-            <div className="text-[13px] font-bold text-blue-50 mt-1.5">You save</div>
-            <div className="text-[11px] text-blue-100/80 mt-0.5">~{MATH_SAVINGS_PCT}% reduction + time back</div>
-          </div>
-        </div>
-
-        <p className="text-[11px] text-blue-100/70 mt-8 max-w-md mx-auto leading-relaxed">
-          {MATH_CANDIDATES} × ({inr(CALC_PRICES.voice)} AI Voice Call + {inr(CALC_PRICES.standard)} AI Standard Interview) = {inr(MATH_AI_COST)}.
-          Recruiter time at {inr(MATH_RECRUITER_RATE)}/hr, engineer time at {inr(MATH_ENGINEER_RATE)}/hr. Your numbers may vary — use the calculator below.
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function CostCalculator() {
-  const [standard, setStandard] = useState(20);
-  const [deep, setDeep] = useState(2);
-  const [structured, setStructured] = useState(0);
-  const [voice, setVoice] = useState(200);
-
-  const lineItems = [
-    { key: "standard", label: "AI Standard Interview", qty: standard, set: setStandard, price: CALC_PRICES.standard, detail: `${inr(CALC_PRICES.standard)} each` },
-    { key: "deep", label: "AI Deep Interview", qty: deep, set: setDeep, price: CALC_PRICES.deep, detail: `${inr(CALC_PRICES.deep)} each` },
-    { key: "structured", label: "Structured Interview", qty: structured, set: setStructured, price: CALC_PRICES.structured, detail: `${inr(CALC_PRICES.structured)} each` },
-    { key: "voice", label: "AI Voice Call", qty: voice, set: setVoice, price: CALC_PRICES.voice, detail: `${inr(CALC_PRICES.voice)} each` },
-  ];
-
-  const subtotal = lineItems.reduce((sum, i) => sum + i.qty * i.price, 0);
-  const totalUnits = lineItems.reduce((sum, i) => sum + i.qty, 0);
-  const bonusEligible = subtotal >= CALC_BONUS_THRESHOLD;
-  const bonusAmount = bonusEligible ? subtotal * CALC_BONUS_RATE : 0;
-  const activeItems = lineItems.filter((i) => i.qty > 0);
-
-  return (
-    <div>
-      <div className="text-center max-w-xl mx-auto mb-10">
-        <span className="text-xs font-mono uppercase tracking-widest text-blue-600 font-semibold px-2.5 py-1 rounded bg-blue-50 border border-blue-200 inline-flex items-center gap-1.5">
-          <Calculator className="w-3.5 h-3.5" /> Estimate Your Usage
-        </span>
-        <h2 className="text-[clamp(1.6rem,3vw,2.2rem)] font-extrabold text-zinc-900 tracking-tight mt-4">
-          What will your next hire cycle cost <span className="text-blue-600">in total?</span>
-        </h2>
-        <p className="text-zinc-600 text-[15px] mt-2 leading-relaxed">
-          Enter your numbers below to estimate your monthly spend.
-        </p>
-        <p className="text-emerald-600 text-[13px] font-bold mt-1.5">
-          Bonus credit of 5% applies above {inr(CALC_BONUS_THRESHOLD)}.
-        </p>
-      </div>
-
-      <div className="grid md:grid-cols-2 rounded-3xl overflow-hidden border border-zinc-200 shadow-xl bg-white">
-        {/* LEFT: quantity steppers */}
-        <div className="p-6 sm:p-8">
-          <div className="text-[10px] font-mono font-bold text-zinc-400 uppercase tracking-wider mb-1">Screening Agent</div>
-          <StepperRow label="AI Standard Interview" detail={lineItems[0].detail} value={standard} onChange={setStandard} />
-          <StepperRow label="AI Deep Interview" detail={lineItems[1].detail} value={deep} onChange={setDeep} />
-          <StepperRow label="Structured Interview" detail={lineItems[2].detail} value={structured} onChange={setStructured} />
-
-          <div className="text-[10px] font-mono font-bold text-zinc-400 uppercase tracking-wider mb-1 mt-6">Telephonic Agent</div>
-          <StepperRow label="AI Voice Call" detail={lineItems[3].detail} value={voice} onChange={setVoice} isLast />
-        </div>
-
-        {/* RIGHT: live summary */}
-        <div className="p-6 sm:p-8 bg-gradient-to-br from-blue-600 to-blue-700 text-white flex flex-col">
-          <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-blue-100">Your Estimated Total</div>
-          <div className="text-4xl sm:text-5xl font-extrabold font-mono mt-2 mb-1">{inr(subtotal)}</div>
-          <div className="text-[12px] text-blue-100">{totalUnits} screening{totalUnits === 1 ? "" : "s"}</div>
-
-          <AnimatePresence>
-            {bonusEligible && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                className="overflow-hidden"
-              >
-                <div className="mt-4 px-3 py-2 rounded-lg bg-emerald-500/15 border border-emerald-300/30 text-emerald-100 text-[11px] font-bold flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" /> +5% bonus: {inr(bonusAmount)} of free screening added
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <div className="mt-5 rounded-xl bg-white/10 border border-white/15 divide-y divide-white/10 text-[12px]">
-            {activeItems.length === 0 ? (
-              <div className="px-3.5 py-3 text-blue-100/70 text-center">Add quantities to see a breakdown</div>
-            ) : (
-              activeItems.map((i) => (
-                <div key={i.key} className="flex items-center justify-between px-3.5 py-2.5 gap-2">
-                  <span className="truncate">{i.qty} × {i.label}</span>
-                  <span className="font-mono font-bold shrink-0">{inr(i.qty * i.price)}</span>
-                </div>
-              ))
-            )}
-          </div>
-
-          <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/15 font-bold text-[13px]">
-            <span>Total · {totalUnits} screenings</span>
-            <span className="font-mono">{inr(subtotal)}</span>
-          </div>
-
-          <Link
-            href="/rag"
-            className="mt-6 inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white text-blue-700 font-bold text-sm hover:bg-blue-50 transition-colors shadow-sm"
-          >
-            Get Started <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function StepperRow({
-  label, detail, value, onChange, isLast,
-}: { label: string; detail: string; value: number; onChange: (v: number) => void; isLast?: boolean }) {
-  return (
-    <div className={`flex items-center justify-between gap-3 py-3 ${isLast ? "" : "border-b border-zinc-100"}`}>
-      <div className="min-w-0">
-        <div className="text-[13px] font-bold text-zinc-900 truncate">{label}</div>
-        <div className="text-[11px] text-zinc-500">{detail}</div>
-      </div>
-      <div className="flex items-center gap-2 shrink-0">
-        <button
-          type="button"
-          onClick={() => onChange(Math.max(0, value - 1))}
-          className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg border border-zinc-200 flex items-center justify-center text-zinc-500 hover:bg-zinc-50 hover:border-zinc-300 active:bg-zinc-100 transition-colors"
-        >
-          <Minus className="w-3.5 h-3.5" />
-        </button>
-        <span className="w-9 text-center text-[13px] font-bold text-zinc-900 font-mono">{value}</span>
-        <button
-          type="button"
-          onClick={() => onChange(value + 1)}
-          className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg border border-zinc-200 flex items-center justify-center text-zinc-500 hover:bg-zinc-50 hover:border-zinc-300 active:bg-zinc-100 transition-colors"
-        >
-          <Plus className="w-3.5 h-3.5" />
-        </button>
-      </div>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 import AIAssistantWidget from "@/components/ai-assistant/AIAssistantWidget";
 import CookieConsent from "@/components/CookieConsent";
@@ -10,6 +10,14 @@ const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
   weight: ["300", "400", "500", "600", "700", "800", "900"],
+});
+
+// Display serif for the landing page's editorial headlines (Tailwind `font-serif`).
+const displaySerif = Instrument_Serif({
+  variable: "--font-display-serif",
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
 });
 
 export const metadata: Metadata = {
@@ -35,7 +43,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} antialiased`} data-scroll-behavior="smooth">
+    <html lang="en" className={`${inter.variable} ${displaySerif.variable} antialiased`} data-scroll-behavior="smooth">
       <body className="min-h-screen bg-white text-zinc-900 selection:bg-blue-500/20 font-[var(--font-inter)]">
         <AuthProvider>
           {AUTH_GATE_ENABLED && <AuthHeaderBar />}
