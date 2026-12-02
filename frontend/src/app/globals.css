@@ -433,66 +433,8 @@
     height: 350px !important;
   }
 }
-/* ═══════════════════════════════════════════════════
-   LANDING PAGE — warm editorial theme
-   Scoped to `.landing` (src/app/page.tsx only) so the product pages that
-   share .cpu-burn-card / .card-icon-badge keep their current look.
-   Cream canvas, ink text, serif display headlines with an italic violet
-   accent, pill buttons, and a dark violet-glow footer.
-   ═══════════════════════════════════════════════════ */
-.landing {
-  background: #f8f5ef;
-  color: #23201b;
-  /* Tailwind v4 utilities read these variables, so remapping the blue scale
-     here recolors every blue-* utility inside the landing page to the
-     violet accent without touching each class name. */
-  --color-blue-50: #f4f0ff;
-  --color-blue-100: #e9e2ff;
-  --color-blue-200: #d6caff;
-  --color-blue-300: #b9a6fb;
-  --color-blue-400: #9a80f5;
-  --color-blue-500: #7a5ce6;
-  --color-blue-600: #5536c4;
-  --color-blue-700: #472ca6;
-  --color-blue-800: #3a2486;
-  --color-blue-900: #2c1c66;
-  --color-blue-950: #1c1243;
-}
 
-.landing-hero::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(60% 50% at 85% 20%, rgba(124, 84, 255, 0.10), transparent 70%),
-    radial-gradient(40% 40% at 10% 0%, rgba(241, 236, 223, 0.9), transparent 70%);
-  pointer-events: none;
-}
-
-.landing .cpu-burn-card {
-  background: #fffdf9;
-  border-radius: 1.75rem;
-  border-color: rgba(35, 32, 27, 0.08);
-  box-shadow: 0 1px 2px rgba(35, 32, 27, 0.03), 0 18px 40px -28px rgba(35, 32, 27, 0.25);
-}
-.landing .cpu-burn-card:hover {
-  border-color: rgba(85, 54, 196, 0.3);
-  box-shadow: 0 1px 2px rgba(35, 32, 27, 0.03), 0 30px 50px -28px rgba(85, 54, 196, 0.35);
-}
-.landing .card-icon-badge {
-  border-radius: 999px;
-  color: #5536c4;
-  background: #f1ecdf;
-  border-color: transparent;
-  box-shadow: none;
-}
-.landing .card-icon-badge.amber {
-  color: #b45309;
-  background: #fbefd6;
-}
-
-/* Footer: violet glow rising behind an oversized gradient wordmark */
+/* ── Landing footer: violet glow rising behind an oversized gradient wordmark ── */
 .landing-footer::before {
   content: "";
   position: absolute;
