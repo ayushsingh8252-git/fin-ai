@@ -109,6 +109,11 @@ def numbers_in(text: str) -> List[str]:
     return out
 
 
+# Quantities written as words ("thousands of requests") are claims too — a
+# digit-only check let them through (seen live in outreach emails).
+_QUANTITY_WORDS = re.compile(r"\b(hundreds?|thousands?|millions?|billions?|lakhs?|crores?|dozens?)\b", re.I)
+
+
 def numbers_supported(candidate: str, source_norm_compact: str) -> bool:
     """Every number in `candidate` (a model-written bullet) must also appear
     somewhere in the original resume. `source_norm_compact` is the resume
@@ -116,6 +121,9 @@ def numbers_supported(candidate: str, source_norm_compact: str) -> bool:
     for n in numbers_in(candidate):
         bare = re.sub(r"[%xkm+]|cr|lpa", "", n) or n
         if bare not in source_norm_compact:
+            return False
+    for word in _QUANTITY_WORDS.findall(candidate or ""):
+        if word.lower().rstrip("s") not in source_norm_compact:
             return False
     return True
 

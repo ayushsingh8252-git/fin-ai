@@ -1,27 +1,49 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, Link2, Loader2, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { logOutreach, upsertFromReport, useApplications } from "./applications";
+import { ContactsBody, OutreachBody } from "./ContactsOutreach";
 import { ReviewBody, TailoredBody } from "./ResumeSections";
 import { CompanyBody, QuestionsBody, ResourcesBody } from "./ResearchSections";
-import { isError, type CompanySection, type QuestionsSection, type ResourcesSection, type ReviewSection, type TailoredSection } from "./types";
+import {
+  isError, type CompanySection, type Contact, type ContactsSection, type OutreachSection, type QuestionsSection,
+  type ResourcesSection, type ReviewSection, type TailoredSection,
+} from "./types";
 import { CopyButton, Label, ScoreRing, SectionCard, scoreTone } from "./ui";
 import { newResumeVersion, useReportStream } from "./useReportStream";
 
 const NAV = [
   { id: "sec-f", label: "Resume review" },
   { id: "sec-a", label: "Tailored resume" },
+  { id: "sec-b", label: "HR contacts" },
+  { id: "sec-e", label: "Outreach" },
   { id: "sec-c", label: "Interview questions" },
   { id: "sec-d", label: "Resources" },
   { id: "sec-g", label: "Company" },
 ];
-const TOTAL_SECTIONS = 6;
+const TOTAL_SECTIONS = 8;
 
 export default function ReportView({ reportId }: { reportId: string }) {
   const { meta, sections, setSections, done, error } = useReportStream(reportId);
   const [regenerating, setRegenerating] = useState(false);
   const [regenError, setRegenError] = useState<string | null>(null);
+  const [contact, setContact] = useState<Contact | null>(null);
+  const applications = useApplications();
+  const application = applications.find((a) => a.id === reportId);
+
+  // Every report becomes an entry in "My applications" (browser storage only).
+  useEffect(() => {
+    if (meta) upsertFromReport(reportId, meta.role_title, meta.company_name || "");
+  }, [meta, reportId]);
+
+  const sentKeys = useMemo(
+    () => new Set((application?.outreach || []).map((o) => `${o.contactName}|${o.channel}|${o.style}`)),
+    [application],
+  );
+  const markSent = (channel: "email" | "linkedin", style: string) =>
+    logOutreach(reportId, { contactName: contact?.name || "Hiring team", channel, style });
 
   if (error) {
     return (
@@ -117,6 +139,22 @@ export default function ReportView({ reportId }: { reportId: string }) {
         {t && <TailoredBody reportId={reportId} data={t} onNewVersion={regenerate} regenerating={regenerating} regenError={regenError} />}
       </SectionCard>
 
+      <SectionCard id="sec-b" letter="B" title="HR & hiring contacts" subtitle="People at the company found on LinkedIn, with how sure we are"
+        loading={!sections.hr_contacts} loadingText="Searching LinkedIn for recruiters and hiring managers…"
+        error={isError(sections.hr_contacts) ? sections.hr_contacts.error : null}>
+        {sections.hr_contacts && !isError(sections.hr_contacts) && (
+          <ContactsBody data={sections.hr_contacts as ContactsSection} selected={contact} onSelect={setContact} />
+        )}
+      </SectionCard>
+
+      <SectionCard id="sec-e" letter="E" title="Outreach messages" subtitle="3 emails and 3 LinkedIn notes — different styles, ready to copy"
+        loading={!sections.outreach} loadingText="Writing your outreach messages…"
+        error={isError(sections.outreach) ? sections.outreach.error : null}>
+        {sections.outreach && !isError(sections.outreach) && (
+          <OutreachBody data={sections.outreach as OutreachSection} contact={contact} onSent={markSent} sentKeys={sentKeys} />
+        )}
+      </SectionCard>
+
       <SectionCard id="sec-c" letter="C" title="Interview questions" subtitle="From real interview reports online, plus AI predictions"
         loading={!questions} loadingText="Searching interview reports and preparing answers…" error={isError(questions) ? questions.error : null}>
         {questions && !isError(questions) && <QuestionsBody data={questions as QuestionsSection} />}
@@ -132,9 +170,6 @@ export default function ReportView({ reportId }: { reportId: string }) {
         {company && !isError(company) && <CompanyBody data={company as CompanySection} />}
       </SectionCard>
 
-      <p className="text-center text-[11px] text-zinc-400">
-        HR contacts and ready-to-send outreach messages are coming next.
-      </p>
     </div>
   );
 }

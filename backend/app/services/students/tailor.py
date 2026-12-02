@@ -246,10 +246,23 @@ def tailor_resume(inp: ReportInput, keywords: Dict[str, List[str]], attempt_note
     )
     if attempt_note:
         prompt += f"\n\nNOTE: {attempt_note}"
-    raw = generate_json(prompt, TAILOR_SYSTEM)
-    if not isinstance(raw, dict):
+    # The largest generation in the report: under provider rate limits a
+    # fallback model sometimes returns malformed JSON (seen live), so one
+    # retry before the section is reported as failed.
+    content = integrity = None
+    for _ in range(2):
+        try:
+            raw = generate_json(prompt, TAILOR_SYSTEM)
+        except Exception as e:
+            print(f"[Students tailor] generation failed: {type(e).__name__}: {e}")
+            continue
+        if not isinstance(raw, dict):
+            continue
+        content, integrity = validate(raw, inp.resume_text, all_keywords)
+        if content["experience"] or content["projects"]:
+            break
+    if content is None:
         raise ValueError("tailored resume response was not a JSON object")
-    content, integrity = validate(raw, inp.resume_text, all_keywords)
 
     # Models sometimes drop Education entirely (seen live). A resume without
     # it is a real defect, so retry once when the original clearly has one.

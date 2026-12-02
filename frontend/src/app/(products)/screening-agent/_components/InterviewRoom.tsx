@@ -180,6 +180,8 @@ export interface InterviewRoomProps {
   practice?: boolean;
   /** Resume already chosen on the Students page, so it isn't asked twice. */
   initialResumeFile?: File | null;
+  /** Called once a report is generated (Students logs practice scores). */
+  onEvaluated?: (evaluation: EvaluationResult) => void;
 }
 
 export default function InterviewRoom({
@@ -191,6 +193,7 @@ export default function InterviewRoom({
   candidateView = false,
   practice = false,
   initialResumeFile = null,
+  onEvaluated,
 }: InterviewRoomProps) {
   const {
     videoRef, state: proctoring, faceBoxes,
@@ -593,7 +596,9 @@ export default function InterviewRoom({
           45000,
         );
         if (!res.ok) throw new Error(`Evaluation request failed (${res.status})`);
-        setEvaluation(await res.json());
+        const result = (await res.json()) as EvaluationResult;
+        setEvaluation(result);
+        onEvaluated?.(result);
       } catch (err) {
         console.error("Evaluation failed", err);
         setErrorMessage(
@@ -604,7 +609,7 @@ export default function InterviewRoom({
       }
       setPhase("complete");
     },
-    [roleTitle, jdText, sessionId, practice, candidateName, email, proctoring.flags.length, proctoring.integrityScore],
+    [roleTitle, jdText, sessionId, practice, onEvaluated, candidateName, email, proctoring.flags.length, proctoring.integrityScore],
   );
 
   /** Asks the LLM for the interviewer's next line with WebSocket streaming acceleration */

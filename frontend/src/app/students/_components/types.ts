@@ -97,7 +97,38 @@ export interface CompanySection {
   openings?: { title: string; url: string }[];
 }
 
+export interface Contact {
+  name: string;
+  title: string;
+  kind: "hr" | "hiring_manager";
+  linkedin_url: string;
+  confidence: "high" | "medium" | "low";
+  evidence: string;
+  email: { best_guess: string; alternatives: string[]; status: "guessed"; basis: string } | null;
+}
+
+export interface ContactsSection {
+  available: boolean;
+  reason?: string;
+  company?: string;
+  domain?: string | null;
+  domain_accepts_mail?: boolean | null;
+  company_phone?: string | null;
+  company_linkedin?: string | null;
+  published_emails?: { email: string; source_url: string; source_title: string }[];
+  contacts?: Contact[];
+  notes?: string[];
+}
+
+export interface OutreachSection {
+  emails: { style: string; label: string; subject: string; body: string }[];
+  linkedin: { style: string; label: string; text: string; chars: number; fits_short_limit: boolean }[];
+  placeholder: string;
+}
+
 export interface Sections {
+  hr_contacts?: ContactsSection | SectionError;
+  outreach?: OutreachSection | SectionError;
   keywords?: KeywordsSection | SectionError;
   resume_review?: ReviewSection | SectionError;
   tailored_resume?: TailoredSection | SectionError;

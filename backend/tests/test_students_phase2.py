@@ -216,6 +216,11 @@ def _fake_llm(prompt, system_instruction, *a, **k):
         return {"questions": [{"question": "Tell me about yourself", "category": "Behavioral / HR", "source": None}]}
     if "learning resources" in system_instruction:
         return {"gaps": []}
+    if "job-search outreach" in system_instruction:
+        body = ("Hi {first_name},\nI built REST APIs with FastAPI serving 12,000 daily requests at Acme Payments "
+                "and would love to talk about the Backend Engineer role.\nBest,\nRiya Sharma")
+        return {"emails": [{"style": "direct", "subject": "Backend Engineer application", "body": body}],
+                "linkedin": [{"style": "direct", "text": "Hi {first_name}, I build FastAPI services and applied for the Backend Engineer role. Would love to connect!"}]}
     return {"overview": "Fin Corp builds payments software.", "products": [], "recent_developments": [], "talking_points": []}
 
 
@@ -226,7 +231,7 @@ def mocked_world():
          patch("app.services.students.research.generate_json", side_effect=_fake_llm), \
          patch("app.services.students.research.tavily_search_full", return_value=[]), \
          patch("app.services.students.research.apollo_org_enrich", return_value={}), \
-         patch("app.services.students.research.fetch_public_page", return_value={"text": "Fin Corp payments"}):
+         patch("app.services.students.research.fetch_public_page", return_value={"text": "Fin Corp payments"}),          patch("app.services.students.outreach.generate_json", side_effect=_fake_llm),          patch("app.services.students.contacts.tavily_search_full", return_value=[]),          patch("app.services.students.contacts.apollo_org_enrich", return_value={}),          patch("app.services.students.contacts.domain_accepts_mail", return_value=True):
         yield
 
 
@@ -260,7 +265,8 @@ def test_full_report_flow(mocked_world):
 
     events = _stream(rid)
     names = [e["data"]["name"] for e in events if e["event"] == "section"]
-    assert set(names) == {"keywords", "resume_review", "tailored_resume", "interview_questions", "resources", "company_intel"}
+    assert set(names) == {"keywords", "resume_review", "tailored_resume", "interview_questions", "resources",
+                          "company_intel", "hr_contacts", "outreach"}
     assert events[-1]["event"] == "done"
 
     report = client.get(f"/api/v1/students/reports/{rid}").json()
@@ -271,7 +277,7 @@ def test_full_report_flow(mocked_world):
 
     # Replaying a finished report streams the saved sections without recomputing.
     with patch("app.services.students.review.generate_json", side_effect=AssertionError("recomputed")):
-        assert len([e for e in _stream(rid) if e["event"] == "section"]) == 6
+        assert len([e for e in _stream(rid) if e["event"] == "section"]) == 8
 
     # A second version is added, the first is kept.
     v2 = client.post(f"/api/v1/students/reports/{rid}/resume-versions")

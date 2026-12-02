@@ -1,11 +1,14 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  AlertTriangle, Building2, CheckCircle2, ChevronDown, ClipboardList, FileText, Link2, Loader2, Mic, Sparkles, Upload,
+  AlertTriangle, Building2, CheckCircle2, ChevronDown, ClipboardList, FileText, KanbanSquare, Link2, Loader2, Mic, Sparkles, Upload,
 } from "lucide-react";
+import type { EvaluationResult } from "@/app/(products)/screening-agent/_components/types";
+import ApplicationsBoard from "./_components/ApplicationsBoard";
+import { addMock, useApplications } from "./_components/applications";
 import ReportView from "./_components/ReportView";
 import { createReport } from "./_components/useReportStream";
 import { BrandMark } from "@/components/BrandMark";
@@ -81,7 +84,8 @@ function StudentsPageInner() {
   // interview card remounts with the new resume / role / JD.
   const [contextVersion, setContextVersion] = useState(0);
 
-  const [tab, setTab] = useState<"report" | "interview">("report");
+  const [tab, setTab] = useState<"report" | "interview" | "applications">("report");
+  const applications = useApplications();
   const [building, setBuilding] = useState(false);
   const [buildError, setBuildError] = useState<string | null>(null);
 
@@ -118,6 +122,16 @@ function StudentsPageInner() {
   };
 
   const startOver = () => router.replace("/students", { scroll: false });
+
+  // A practice interview taken while a report is open counts toward that job.
+  const recordMock = useCallback((ev: EvaluationResult) => {
+    if (!reportId) return;
+    const stars = (ev.coaching?.per_question ?? []).map((q) => q.star_score).filter((v): v is number => v !== null);
+    addMock(reportId, {
+      overall: ev.overall_score,
+      star: stars.length ? Math.round(stars.reduce((a, b) => a + b, 0) / stars.length) : null,
+    });
+  }, [reportId]);
   const commitRole = () => {
     const next = roleTitle.trim();
     if (next !== committedRole) {
@@ -365,6 +379,7 @@ function StudentsPageInner() {
               {([
                 { key: "report", label: "Interview Ready report", icon: ClipboardList },
                 { key: "interview", label: "Mock interview", icon: Mic },
+                { key: "applications", label: `My applications${applications.length ? ` (${applications.length})` : ""}`, icon: KanbanSquare },
               ] as const).map(({ key, label, icon: Icon }) => (
                 <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
                   className={cn("inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold",
@@ -375,7 +390,9 @@ function StudentsPageInner() {
             </div>
           </div>
 
-          {tab === "report" ? (
+          {tab === "applications" ? (
+            <ApplicationsBoard />
+          ) : tab === "report" ? (
             reportId ? (
               <div>
                 <div className="mb-3 flex justify-end">
@@ -406,13 +423,19 @@ function StudentsPageInner() {
               </div>
             )
           ) : ready ? (
-            <InterviewRoom
-              key={contextVersion}
-              practice
-              initialResumeFile={resumeFile}
-              initialRoleTitle={committedRole}
-              initialJdText={jdText}
-            />
+            <>
+              {reportId && (
+                <p className="mb-2 text-[11px] text-zinc-500">Your score will be saved to this job in My applications.</p>
+              )}
+              <InterviewRoom
+                key={contextVersion}
+                practice
+                initialResumeFile={resumeFile}
+                initialRoleTitle={committedRole}
+                initialJdText={effectiveJd}
+                onEvaluated={recordMock}
+              />
+            </>
           ) : (
             <div className="rounded-2xl border border-dashed border-zinc-300 bg-white px-5 py-8 text-center text-sm text-zinc-500">
               {!resumeFile ? "Upload your resume" : "Add the job (or type the role)"} in step 1 to start a practice interview.

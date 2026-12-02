@@ -1,8 +1,9 @@
 """Runs an Interview Ready report and streams its sections as they finish.
 
 Order (independent work in parallel, as the plan specified):
-  stage 1: JD keywords │ company intel (G) │ interview questions (C)
+  stage 1: JD keywords │ company intel (G) │ interview questions (C) │ HR contacts (B)
   stage 2 (needs keywords): resume review (F) │ tailored resume (A) │ resources (D)
+  stage 3 (needs keywords + company intel): outreach messages (E)
 
 The run is an asyncio task owned by this module, NOT by the HTTP request, so
 a visitor closing the tab doesn't cancel half-finished LLM work; each section
@@ -23,11 +24,16 @@ from fastapi.concurrency import run_in_threadpool
 from ...database import SessionLocal
 from ... import models
 from . import text_match as tm
+from .contacts import hr_contacts
+from .outreach import outreach
 from .research import company_intel, interview_questions, learning_resources
 from .review import ReportInput, jd_keywords, resume_review
 from .tailor import tailor_resume
 
-SECTION_ORDER = ["keywords", "resume_review", "tailored_resume", "interview_questions", "resources", "company_intel"]
+SECTION_ORDER = [
+    "keywords", "resume_review", "tailored_resume", "hr_contacts", "outreach",
+    "interview_questions", "resources", "company_intel",
+]
 SECTION_TIMEOUT_S = 150
 
 
@@ -163,21 +169,38 @@ async def _run(report_id: str, state: RunState) -> None:
             (cov.get("must_have") or {}).get("missing", []), (cov.get("nice_to_have") or {}).get("missing", []),
         )
 
-    async def stage2():
-        kw = await emit("keywords", keywords_section)
+    # Shared stage-1 results: several later sections await the same task.
+    kw_task = asyncio.ensure_future(emit("keywords", keywords_section))
+    company_task = asyncio.ensure_future(emit("company_intel", lambda: run_in_threadpool(company_intel, inp)))
+
+    async def keywords_value() -> Dict[str, Any]:
+        kw = await kw_task
         if not isinstance(kw, dict) or "error" in kw:
-            kw = {"must_have": [], "nice_to_have": [], "coverage": {}}
+            return {"must_have": [], "nice_to_have": [], "coverage": {}}
+        return kw
+
+    async def stage2():
+        kw = await keywords_value()
         await asyncio.gather(
             emit("resume_review", lambda: run_in_threadpool(resume_review, inp, kw)),
             emit("tailored_resume", lambda: tailored_section(kw)),
             emit("resources", lambda: resources_section(kw)),
         )
 
+    async def outreach_stage():
+        kw = await keywords_value()
+        company = await company_task
+        company = company if isinstance(company, dict) and "error" not in company else None
+        await emit("outreach", lambda: run_in_threadpool(outreach, inp, kw, company))
+
     try:
         await asyncio.gather(
+            kw_task,
+            company_task,
             stage2(),
-            emit("company_intel", lambda: run_in_threadpool(company_intel, inp)),
+            outreach_stage(),
             emit("interview_questions", lambda: run_in_threadpool(interview_questions, inp)),
+            emit("hr_contacts", lambda: run_in_threadpool(hr_contacts, inp)),
         )
         _set_status(report_id, "complete")
     except Exception as e:  # defensive: _guard already isolates sections
