@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { BrandMark } from "@/components/BrandMark";
 import { ProductMenu } from "@/components/layout/ProductMenu";
+import { AudienceSwitch } from "@/components/layout/AudienceSwitch";
 import {
   Send, Upload, Loader2, Crosshair, Sparkles,
   FileText, X, CheckCircle2, Search, Globe,
@@ -1305,6 +1306,7 @@ export default function RAGPage() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          <AudienceSwitch className="hidden md:inline-flex" />
           <button
             type="button"
             onClick={handleCreateNewSession}

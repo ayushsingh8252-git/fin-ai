@@ -189,33 +189,46 @@ function StudentsPageInner() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-900">
-      <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+    <div className="min-h-screen text-zinc-900">
+      <header className="sticky top-3 z-40 px-3">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 rounded-full bg-[rgba(255,253,249,0.82)] pl-4 pr-2 shadow-[inset_0_0_0_1px_var(--fin-line-2),0_10px_30px_-12px_rgba(58,48,30,0.25)] backdrop-blur-xl">
           <Link href="/" className="flex items-center gap-2">
             <BrandMark variant="dark" />
-            <span className="hidden text-[15px] font-semibold tracking-tight sm:inline">Fin AI</span>
+            <span className="hidden font-serif text-[1.35rem] font-medium tracking-tight sm:inline">Fin AI</span>
           </Link>
           <AudienceSwitch />
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-          <CheckCircle2 className="h-3 w-3" /> Free · no sign-in
+      <section className="fin-sky -mt-[4.25rem] pb-12 pt-28">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6">
+          <div className="fin-glass p-7 md:p-10">
+            <span className="fin-eyebrow fin-live">For students · free · no sign-in</span>
+            <h1 className="fin-title mt-3 text-[clamp(2.3rem,5.5vw,3.9rem)]">
+              Get <span className="fin-mark">interview-ready</span> for <em>the job you want.</em>
+            </h1>
+            <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-zinc-700">
+              Add your resume and the job. Get a full report — resume review, a tailored resume, the recruiter to contact,
+              ready-to-send outreach, likely questions, skills to learn and company insights — then rehearse a voice
+              interview for that exact role.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2 text-[12px] text-zinc-600">
+              {["Tailored resume (PDF & Word)", "HR contacts", "3 emails + 3 LinkedIn notes", "Mock interview coaching", "Application tracker"].map((t) => (
+                <span key={t} className="inline-flex items-center gap-1 rounded-full bg-white/80 px-3 py-1 shadow-[inset_0_0_0_1px_var(--fin-line)]">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> {t}
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
-        <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">Get interview-ready for a specific job</h1>
-        <p className="mt-2 max-w-2xl text-sm text-zinc-600">
-          Add your resume and the job you&rsquo;re applying for. Get a full report — resume review, a tailored resume,
-          likely interview questions, skills to learn and company insights — then practice a voice interview for that
-          exact role.
-        </p>
+      </section>
 
+      <main className="mx-auto max-w-5xl px-4 pb-14 sm:px-6">
         {/* Step 1 — target job */}
-        <section className="mt-7 rounded-2xl border border-zinc-200 bg-white shadow-sm">
-          <div className="flex items-center gap-2 border-b border-zinc-100 px-5 py-3.5">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-[11px] font-bold text-white">1</span>
-            <h2 className="text-sm font-semibold">Your resume and the job</h2>
+        <section className="fin-card relative z-10 -mt-4 overflow-hidden">
+          <div className="flex items-center gap-3 border-b border-zinc-100 px-6 py-4">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-zinc-900 font-mono text-[11px] text-white shadow-[inset_0_-2px_0_var(--fin-gold)]">01</span>
+            <h2 className="font-serif text-[1.45rem] font-medium leading-none">Your resume and the job</h2>
           </div>
 
           <div className="grid gap-5 p-5 md:grid-cols-2">
@@ -290,7 +303,7 @@ function StudentsPageInner() {
                 type="button"
                 onClick={readJob}
                 disabled={!hasJdInput || loading}
-                className="mt-3 inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-300"
+                className="fin-pill mt-3"
               >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
                 {loading ? "Reading the job…" : "Read job details"}
@@ -370,20 +383,18 @@ function StudentsPageInner() {
 
         {/* Step 2 — report / mock interview */}
         <section className="mt-6">
-          <div className="mb-3 flex flex-wrap items-center gap-3">
+          <div className="mb-4 flex flex-wrap items-center gap-3">
             <span className={cn(
-              "flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold text-white",
-              ready || reportId ? "bg-emerald-600" : "bg-zinc-300",
-            )}>2</span>
-            <div role="tablist" className="inline-flex rounded-lg border border-zinc-200 bg-zinc-100 p-0.5">
+              "flex h-7 w-7 items-center justify-center rounded-full font-mono text-[11px] text-white",
+              ready || reportId ? "bg-zinc-900 shadow-[inset_0_-2px_0_var(--fin-gold)]" : "bg-zinc-300",
+            )}>02</span>
+            <div role="tablist" className="fin-tabs">
               {([
                 { key: "report", label: "Interview Ready report", icon: ClipboardList },
                 { key: "interview", label: "Mock interview", icon: Mic },
                 { key: "applications", label: `My applications${applications.length ? ` (${applications.length})` : ""}`, icon: KanbanSquare },
               ] as const).map(({ key, label, icon: Icon }) => (
-                <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-                  className={cn("inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold",
-                    tab === key ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800")}>
+                <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className="fin-tab">
                   <Icon className="h-4 w-4" /> {label}
                 </button>
               ))}
@@ -403,14 +414,14 @@ function StudentsPageInner() {
                 <ReportView key={reportId} reportId={reportId} />
               </div>
             ) : (
-              <div className="rounded-2xl border border-zinc-200 bg-white p-6 text-center shadow-sm">
-                <p className="text-sm font-semibold text-zinc-900">Your report for this job</p>
+              <div className="fin-card p-8 text-center">
+                <p className="font-serif text-[1.7rem] font-medium text-zinc-900">Your report for <em className="text-blue-600">this job</em></p>
                 <p className="mx-auto mt-1 max-w-lg text-xs text-zinc-500">
                   Resume review · tailored resume (PDF &amp; Word) · likely interview questions with answers · resources for
                   missing skills · company insights. Takes about a minute — sections appear as they&rsquo;re ready.
                 </p>
                 <button type="button" onClick={buildReport} disabled={!canBuild || building}
-                  className="mt-4 inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-zinc-300">
+                  className="fin-pill mt-5 !h-12 !px-7 !text-[15px]">
                   {building ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
                   {building ? "Starting…" : "Build my report"}
                 </button>

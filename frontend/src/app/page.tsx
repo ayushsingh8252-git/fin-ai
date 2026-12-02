@@ -3,14 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { askAssistant } from "@/components/ai-assistant/AIAssistantWidget";
 import { AudienceSwitch } from "@/components/layout/AudienceSwitch";
+import StudentsShowcase from "@/components/landing/StudentsShowcase";
 import { reopenCookieConsent } from "@/components/CookieConsent";
 import {
   Database, UserPlus, Brain, Bot, BarChart3, Shield, ArrowRight, Menu, X, Zap, Users,
   Globe, CheckCircle2, Search, FileText, Play, Radio, Pause, SkipForward, MessageSquare,
-  Layers, Plug, Wallet, CalendarCheck, FileCheck, Phone, Video, ShieldCheck, Lock, Scale,
-  UserCheck, ClipboardX, ShieldAlert, MousePointer2, Award, Mail, ClipboardList, Target,
+  Layers, Plug, FileCheck, Phone, Video, ShieldCheck, Lock, Scale,
+  UserCheck, ClipboardX, ShieldAlert, Award, Mail, ClipboardList, Target,
   FileSearch, ChevronDown, BriefcaseBusiness, Radar, GraduationCap,
 } from "lucide-react";
 
@@ -32,85 +32,10 @@ function LinkedinIcon({ className }: { className?: string }) {
   );
 }
 
-/* ── Doodle Underline ── */
-function DoodleUnderline({ className = "w-48 text-blue-600" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 200 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path
-        d="M3 11C40 4 90 13 197 6M15 14C65 8 135 12 185 10"
-        stroke="currentColor"
-        strokeWidth="3.5"
-        strokeLinecap="round"
-        className="doodle-path"
-      />
-    </svg>
-  );
-}
-
-/* ── Floating Hero Doodles: payroll / attendance / policy ──
-   Clickable shortcuts into the AI Assistant widget — each one opens it with a
-   relevant question already asked, via the same window event the widget listens
-   for (see askAssistant in AIAssistantWidget), so no prop-drilling is needed. */
-function FloatingHeroDoodles() {
-  const doodles = [
-    {
-      label: "Payroll",
-      icon: <Wallet className="w-3.5 h-3.5" />,
-      className: "top-2 right-6 sm:right-10",
-      delay: "0s",
-      cursorDelay: 0,
-      query: "Tell me about our payroll process and salary cycles.",
-    },
-    {
-      label: "Attendance",
-      icon: <CalendarCheck className="w-3.5 h-3.5" />,
-      className: "-bottom-16 left-4 sm:left-10",
-      delay: "1.2s",
-      cursorDelay: 0.5,
-      query: "How does attendance and leave tracking work?",
-    },
-    {
-      label: "Policy",
-      icon: <FileCheck className="w-3.5 h-3.5" />,
-      className: "-bottom-10 right-16 sm:right-28",
-      delay: "2.1s",
-      cursorDelay: 1.1,
-      query: "What HR policies should I know about?",
-    },
-  ];
-
-  return (
-    <div className="hidden md:block absolute inset-0 pointer-events-none">
-      {doodles.map((d) => (
-        <button
-          key={d.label}
-          type="button"
-          onClick={() => askAssistant(d.query)}
-          title={`Ask the AI assistant about ${d.label.toLowerCase()}`}
-          className={`absolute pointer-events-auto animate-doodle-float hover:[animation-play-state:paused] group ${d.className}`}
-          style={{ animationDelay: d.delay }}
-        >
-          <div className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur-sm border border-zinc-200 shadow-sm text-zinc-500 transition-all group-hover:-translate-y-0.5 group-hover:shadow-md group-hover:border-blue-300 group-hover:bg-white group-hover:text-blue-700 cursor-pointer">
-            <span className="text-blue-500 group-hover:text-blue-600">{d.icon}</span>
-            <span className="text-[11px] font-mono font-semibold tracking-wide">{d.label}</span>
-            {/* tiny idle cursor — sells "this is live and clickable" */}
-            <motion.span
-              className="absolute -bottom-1 -right-1 text-blue-400/80 pointer-events-none"
-              animate={{ x: [0, 3, 1, -2, 0], y: [0, 2, -1, 2, 0] }}
-              transition={{ duration: 3.4, repeat: Infinity, ease: "easeInOut", delay: d.cursorDelay }}
-            >
-              <MousePointer2 className="w-2.5 h-2.5 fill-white" />
-            </motion.span>
-          </div>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export default function LandingPage() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [archModalOpen, setArchModalOpen] = useState(false);
+  const [audience, setAudience] = useState<"hr" | "students">("hr");
 
   const navLinks = [
     { label: "Platform", href: "#platform" },
@@ -135,12 +60,12 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-zinc-900 overflow-x-hidden bg-white-grid relative selection:bg-blue-500/20">
-      {/* ─── NAVIGATION ─── */}
-      <nav className="fixed top-0 left-0 right-0 z-40 bg-white/90 backdrop-blur-md border-b border-zinc-200/80">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+    <div className="min-h-screen bg-[var(--fin-bg)] text-zinc-900 overflow-x-hidden relative selection:bg-blue-500/20">
+      {/* ─── NAVIGATION — floating pill ─── */}
+      <nav className="fixed top-3 left-0 right-0 z-40 px-3">
+        <div className="max-w-6xl mx-auto h-14 flex items-center justify-between gap-3 rounded-full bg-[rgba(255,253,249,0.82)] backdrop-blur-xl pl-5 pr-2 shadow-[inset_0_0_0_1px_var(--fin-line-2),0_10px_30px_-12px_rgba(58,48,30,0.28)]">
           <Link href="/" className="flex items-center group">
-            <span className="font-extrabold text-[20px] tracking-tight text-zinc-900 font-sans">
+            <span className="font-serif font-medium text-[1.6rem] tracking-tight text-zinc-900 leading-none">
               Fin AI
             </span>
           </Link>
@@ -150,32 +75,22 @@ export default function LandingPage() {
               <a
                 key={l.label}
                 href={l.href}
-                className="px-3.5 py-1.5 text-[13px] font-medium text-zinc-600 hover:text-zinc-900 transition-colors rounded-md hover:bg-zinc-100/80"
+                className="px-3 py-1.5 text-[13px] font-medium text-zinc-600 hover:text-zinc-900 transition-colors rounded-full hover:bg-zinc-100"
               >
                 {l.label}
               </a>
             ))}
           </div>
 
-          <div className="hidden lg:flex items-center gap-1">
-            <AudienceSwitch className="mr-1" />
-            <Link
-              href="/command-center"
-              className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium text-zinc-600 rounded-md hover:bg-zinc-100 hover:text-zinc-900 transition-colors"
-            >
-              <Radar className="w-4 h-4 text-zinc-400" />
-              HR Command Center
-            </Link>
-            <Link
-              href="/hr"
-              className="ml-2 text-[13px] font-semibold bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors shadow-sm inline-flex items-center gap-1.5"
-            >
+          <div className="hidden lg:flex items-center gap-2">
+            <AudienceSwitch />
+            <Link href="/hr" className="fin-pill !h-10 !px-4 !text-[13px]">
               Try all features free
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          <button onClick={() => setMobileMenu(!mobileMenu)} className="lg:hidden p-2 text-zinc-700">
+          <button onClick={() => setMobileMenu(!mobileMenu)} className="lg:hidden p-2 text-zinc-700" aria-label="Menu">
             {mobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
@@ -186,14 +101,14 @@ export default function LandingPage() {
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              className="lg:hidden relative bg-white border-b border-zinc-200 px-6 pb-5 overflow-hidden"
+              className="lg:hidden relative mx-auto mt-2 max-w-6xl fin-card px-6 pb-5 overflow-hidden"
             >
               {navLinks.map((l) => (
                 <a
                   key={l.label}
                   href={l.href}
                   onClick={(e) => handleMobileNavClick(e, l.href)}
-                  className="block py-2 text-sm text-zinc-700 hover:text-blue-600 font-medium"
+                  className="block py-2 text-sm text-zinc-700 hover:text-blue-600 font-medium first:pt-4"
                 >
                   {l.label}
                 </a>
@@ -208,103 +123,161 @@ export default function LandingPage() {
                 <Link href="/command-center" className="flex items-center gap-2 py-2 text-sm font-medium text-zinc-700">
                   <Radar className="w-4 h-4 text-zinc-400" /> HR Command Center
                 </Link>
-                <Link
-                  href="/hr"
-                  className="mt-1 block text-sm font-bold bg-blue-600 text-white px-4 py-2.5 rounded-lg text-center"
-                >
-                  Try all features free
-                </Link>
+                <Link href="/hr" className="fin-pill mt-2 w-full">Try all features free</Link>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
       </nav>
 
-      {/* ─── HERO SECTION ─── */}
-      <section id="platform" className="relative pt-20 pb-10 md:pt-28 md:pb-16 overflow-hidden z-10">
+      {/* ─── HERO — glass card on a soft sky ─── */}
+      <section id="platform" className="fin-sky relative pt-28 pb-16 md:pt-32 md:pb-24 overflow-hidden z-10">
         <div className="max-w-6xl mx-auto px-6">
-          <div className="grid lg:grid-cols-[1fr_440px] gap-12 items-start">
-            {/* Left Column */}
-            <div className="relative">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-zinc-200 bg-zinc-50 mb-6">
-                <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                <span className="text-[12px] font-medium text-zinc-600">Open for testing — every feature is free to try</span>
-              </div>
-
-              <h1 className="text-[clamp(2.1rem,4.6vw,3.6rem)] font-extrabold leading-[1.08] tracking-tight text-zinc-900 mb-6">
-                Autonomous AI{" "}
-                <span className="relative inline-block text-blue-600">
-                  Agent Orchestration
-                  <DoodleUnderline className="absolute left-0 -bottom-2.5 w-full text-blue-600" />
-                </span>
-                <br />
-                Platform
-              </h1>
-
-              <p className="text-[16px] text-zinc-600 leading-relaxed mb-10 max-w-lg">
-                Automate complex enterprise policy extraction, orchestrate autonomous multi-agent reasoning, index document vectors with hybrid RAG, and execute deterministic actions.
+          <div className="grid lg:grid-cols-[1fr_440px] gap-10 items-center">
+            <div className="relative fin-glass p-7 md:p-10">
+              <p className="text-[clamp(1.05rem,2.2vw,1.4rem)] font-medium text-zinc-900 leading-snug">
+                One AI platform for{" "}
+                <span className="fin-mark text-[1.15em]">hiring teams</span>{" "}
+                and the people they hire
               </p>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <Link
-                  href="/hr"
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl text-[14px] font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-md shadow-blue-600/20 transition-all"
-                >
-                  <span>Try all features free</span>
-                  <ArrowRight className="w-4 h-4" />
+              <h1 className="fin-title mt-5 text-[clamp(2.6rem,6vw,4.4rem)]">
+                Hire smarter.
+                <br />
+                Get hired <em>faster.</em>
+              </h1>
+
+              <p className="mt-5 text-[16px] text-zinc-700 leading-relaxed max-w-lg">
+                For HR: agents that screen, call, verify and answer policy questions. For students: a tailored resume, the
+                right recruiter, ready-to-send outreach and a coached mock interview — for the exact job you want.
+              </p>
+
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                <Link href="/hr" className="fin-pill !h-12 !px-6 !text-[15px]">
+                  <BriefcaseBusiness className="w-4 h-4" /> I&rsquo;m hiring
                 </Link>
-                <Link
-                  href="/command-center"
-                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl text-[14px] font-semibold border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50 transition-all"
-                >
-                  <Radar className="w-4 h-4 text-zinc-500" />
-                  <span>HR Command Center</span>
+                <Link href="/students" className="fin-pill !h-12 !px-6 !text-[15px]">
+                  <GraduationCap className="w-4 h-4" /> I&rsquo;m job hunting
+                </Link>
+                <Link href="/command-center" className="fin-pill-light !h-12 !px-5 !text-[15px]">
+                  <Radar className="w-4 h-4 text-zinc-500" /> Command Center
                 </Link>
               </div>
-              <p className="mt-3 text-[13px] text-zinc-500">Free to test · Google sign-in · No credit card required</p>
 
-              <FloatingHeroDoodles />
+              <div className="mt-7 grid grid-cols-3 overflow-hidden rounded-2xl bg-white/80 shadow-[inset_0_0_0_1px_var(--fin-line)]">
+                {[
+                  ["12", "HR modules"],
+                  ["8-part", "job report"],
+                  ["0", "sign-ups for students"],
+                ].map(([value, label], i) => (
+                  <div key={label} className={`px-4 py-3 ${i > 0 ? "border-l border-zinc-200/70" : ""}`}>
+                    <span className="fin-eyebrow fin-live !text-[0.6rem]">Free</span>
+                    <p className="font-serif text-[1.7rem] leading-tight text-zinc-900">{value}</p>
+                    <p className="text-[11px] text-zinc-500">{label}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-[12px] text-zinc-500">Open for testing — every feature is free to try.</p>
+
             </div>
 
-            {/* Right Column: Hero Agent Matrix */}
             <div className="hidden lg:block relative">
-              <HeroAgentMatrixDynamic />
+              <div className="fin-glass p-3">
+                <HeroAgentMatrixDynamic />
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ─── CAPABILITIES BENTO GRID ─── */}
-      <section id="capabilities" className="py-24 relative z-10 border-t border-zinc-200/80 bg-zinc-50/50">
+      {/* ─── CAPABILITIES — two workspaces ─── */}
+      <section id="capabilities" className="py-24 relative z-10 bg-[var(--fin-bg)]">
         <div className="max-w-6xl mx-auto px-6">
           <SectionHeader
             badge="Platform Capabilities"
-            title="Intelligent Agents for Modern Teams"
-            subtitle="Automated candidate outreach, voice screening, credential verification, and instant policy intelligence."
+            title={<>Two workspaces. <em>One platform.</em></>}
+            subtitle="Pick your side — everything for running hiring, and everything for getting hired."
           />
 
-          {/* ── Working today — tested end-to-end against the real backend.
-              Paired by actual shape instead of arbitrary spans: RAG, Screening,
-              and the Hiring Orchestration Layer all have a wide content+sidebar
-              layout, so each gets the full row; Fraud Detection and Telephonic
-              are both simple single-column cards, so they sit side by side at
-              equal width — every row has cards that genuinely match. ── */}
-          <div className="grid md:grid-cols-2 gap-8 mt-16 items-stretch">
-            <div className="md:col-span-2">
-              <AutomationCardInteractive />
-            </div>
-            <FraudDetectionCard />
-            <TelephonicAgentCard />
-            <div className="md:col-span-2">
-              <ScreeningAgentCard />
-            </div>
-            <div className="md:col-span-2">
-              <RAGCardInteractive />
-            </div>
-            <div className="md:col-span-2">
-              <IntegrationsCardInteractive />
+          <div className="mt-8 flex justify-center">
+            <div role="tablist" aria-label="Choose audience" className="fin-tabs justify-center">
+              {([
+                ["hr", "01", "For HR teams", BriefcaseBusiness],
+                ["students", "02", "For students & job seekers", GraduationCap],
+              ] as const).map(([key, num, label, Icon]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={audience === key}
+                  onClick={() => setAudience(key)}
+                  className="fin-tab !h-12 !px-5 !text-[15px]"
+                >
+                  <small>{num}</small>
+                  <Icon className="h-4 w-4" /> {label}
+                </button>
+              ))}
             </div>
           </div>
+
+          {audience === "hr" ? (
+            <div className="mt-10 space-y-8">
+              <div className="fin-card grid gap-8 p-7 md:grid-cols-[1.1fr_1fr] md:p-10">
+                <div>
+                  <span className="fin-eyebrow fin-live">12 modules · live</span>
+                  <h3 className="fin-title mt-3 text-[clamp(1.8rem,3.4vw,2.6rem)]">
+                    Your whole hiring desk, <em>run by agents.</em>
+                  </h3>
+                  <p className="mt-3 max-w-[46ch] text-[15px] leading-relaxed text-zinc-600">
+                    Recruitment pipeline, AI phone and video screening, document fraud checks and policy answers with
+                    citations — or just describe the task in the Command Center and let it plan the steps.
+                  </p>
+                  <div className="mt-6 flex flex-wrap gap-2.5">
+                    <Link href="/hr" className="fin-pill">Open HR workspace <ArrowRight className="h-4 w-4" /></Link>
+                    <Link href="/command-center" className="fin-pill-light"><Radar className="h-4 w-4" /> Command Center</Link>
+                  </div>
+                </div>
+                <ul className="grid grid-cols-2 gap-2.5 self-center">
+                  {([
+                    ["Recruitment", "Jobs, candidates, analytics", BriefcaseBusiness],
+                    ["Screening Agent", "AI video interviews", Video],
+                    ["Telephonic Agent", "AI phone screening", Phone],
+                    ["Fraud Detection", "Document checks", ShieldAlert],
+                    ["Policy RAG", "Answers with citations", Search],
+                    ["Hiring Pipeline", "Bulk resume parsing", Zap],
+                  ] as const).map(([t, d, Icon]) => (
+                    <li key={t} className="rounded-2xl bg-zinc-50 p-4 shadow-[inset_0_0_0_1px_var(--fin-line)]">
+                      <Icon className="h-4 w-4 text-blue-600" />
+                      <p className="mt-2 text-[13px] font-semibold text-zinc-900">{t}</p>
+                      <p className="text-[11px] text-zinc-500">{d}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Working today — tested end-to-end against the real backend. */}
+              <div className="grid md:grid-cols-2 gap-8 items-stretch">
+                <div className="md:col-span-2">
+                  <AutomationCardInteractive />
+                </div>
+                <FraudDetectionCard />
+                <TelephonicAgentCard />
+                <div className="md:col-span-2">
+                  <ScreeningAgentCard />
+                </div>
+                <div className="md:col-span-2">
+                  <RAGCardInteractive />
+                </div>
+                <div className="md:col-span-2">
+                  <IntegrationsCardInteractive />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-10">
+              <StudentsShowcase />
+            </div>
+          )}
         </div>
       </section>
 
@@ -846,16 +819,14 @@ function BurningArchitectureModal({ isOpen, onClose }: { isOpen: boolean; onClos
   );
 }
 
-function SectionHeader({ badge, title, subtitle }: { badge: string; title: string; subtitle?: string }) {
+function SectionHeader({ badge, title, subtitle }: { badge: string; title: React.ReactNode; subtitle?: string }) {
   return (
-    <div className="text-center max-w-xl mx-auto">
-      <span className="text-xs font-mono uppercase tracking-widest text-blue-600 font-semibold px-2.5 py-1 rounded bg-blue-50 border border-blue-200">
-        {badge}
-      </span>
-      <h2 className="text-[clamp(1.6rem,3vw,2.2rem)] font-extrabold text-zinc-900 tracking-tight mt-4">
+    <div className="text-center max-w-2xl mx-auto">
+      <span className="fin-eyebrow">{badge}</span>
+      <h2 className="fin-title text-[clamp(2.2rem,5vw,3.6rem)] mt-3">
         {title}
       </h2>
-      {subtitle && <p className="text-zinc-600 text-[15px] mt-2 leading-relaxed">{subtitle}</p>}
+      {subtitle && <p className="text-zinc-600 text-[16px] mt-3 leading-relaxed">{subtitle}</p>}
     </div>
   );
 }

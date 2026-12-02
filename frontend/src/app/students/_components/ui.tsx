@@ -23,18 +23,18 @@ export function SectionCard({
   children?: React.ReactNode;
 }) {
   return (
-    <section id={id} className="scroll-mt-20 rounded-2xl border border-zinc-200 bg-white shadow-sm">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-5 py-3.5">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-zinc-900 text-[11px] font-bold text-white">{letter}</span>
+    <section id={id} className="fin-card scroll-mt-24 overflow-hidden">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-6 py-4">
+        <div className="flex items-center gap-3">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-900 font-serif text-[15px] italic text-white shadow-[inset_0_-2px_0_var(--fin-gold)]">{letter}</span>
           <div>
-            <h3 className="text-sm font-semibold text-zinc-900">{title}</h3>
-            {subtitle && <p className="text-[11px] text-zinc-500">{subtitle}</p>}
+            <h3 className="font-serif text-[1.45rem] font-medium leading-tight text-zinc-900">{title}</h3>
+            {subtitle && <p className="text-[12px] text-zinc-500">{subtitle}</p>}
           </div>
         </div>
         {actions}
       </header>
-      <div className="p-5">
+      <div className="p-6">
         {loading ? (
           <div className="space-y-2.5" aria-busy="true">
             <p className="flex items-center gap-2 text-xs text-zinc-500">

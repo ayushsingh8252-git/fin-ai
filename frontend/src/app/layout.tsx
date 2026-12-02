@@ -29,6 +29,34 @@ const displaySerif = localFont({
   fallback: ["Georgia", "serif"],
 });
 
+// Fin AI design system type (see globals.css "Fin design system"): DM Sans
+// for UI text, EB Garamond for display headings (italic for accent words),
+// JetBrains Mono for small labels. All variable-weight, bundled locally.
+const dmSans = localFont({
+  src: "./fonts/DMSans-normal-latin.woff2",
+  variable: "--font-dm-sans",
+  weight: "300 800",
+  style: "normal",
+  fallback: ["system-ui", "Segoe UI", "Arial", "sans-serif"],
+});
+
+const garamond = localFont({
+  src: [
+    { path: "./fonts/EBGaramond-normal-latin.woff2", weight: "400 800", style: "normal" },
+    { path: "./fonts/EBGaramond-italic-latin.woff2", weight: "400 800", style: "italic" },
+  ],
+  variable: "--font-garamond",
+  fallback: ["Georgia", "Times New Roman", "serif"],
+});
+
+const jetbrainsMono = localFont({
+  src: "./fonts/JetBrainsMono-normal-latin.woff2",
+  variable: "--font-jetbrains",
+  weight: "400 600",
+  style: "normal",
+  fallback: ["ui-monospace", "Consolas", "monospace"],
+});
+
 export const metadata: Metadata = {
   title: "Fin AI — Enterprise AI Agent Orchestration Platform",
   description:
@@ -52,8 +80,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${displaySerif.variable} antialiased`} data-scroll-behavior="smooth">
-      <body className="min-h-screen bg-white text-zinc-900 selection:bg-blue-500/20 font-[var(--font-inter)]">
+    <html
+      lang="en"
+      className={`${inter.variable} ${displaySerif.variable} ${dmSans.variable} ${garamond.variable} ${jetbrainsMono.variable} antialiased`}
+      data-scroll-behavior="smooth"
+    >
+      <body className="min-h-screen bg-[var(--fin-bg)] text-zinc-900 selection:bg-blue-500/20 font-sans">
         <AuthProvider>
           {AUTH_GATE_ENABLED && <AuthHeaderBar />}
           {children}

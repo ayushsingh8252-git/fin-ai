@@ -29,12 +29,12 @@ export function ProductNav() {
   ) return null;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-3 z-40 px-3">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 rounded-full bg-[rgba(255,253,249,0.82)] pl-4 pr-2 shadow-[inset_0_0_0_1px_var(--fin-line-2),0_10px_30px_-12px_rgba(58,48,30,0.25)] backdrop-blur-xl">
         <div className="flex min-w-0 items-center gap-4">
           <Link href="/" className="flex shrink-0 items-center gap-2">
             <BrandMark variant="dark" />
-            <span className="hidden text-[15px] font-semibold tracking-tight text-zinc-900 sm:inline">Fin AI</span>
+            <span className="hidden font-serif text-[1.35rem] font-medium tracking-tight text-zinc-900 sm:inline">Fin AI</span>
           </Link>
           <nav aria-label="Primary" className="flex items-center gap-1">
             {PRIMARY.map(({ href, label, icon: Icon }) => {
@@ -45,11 +45,11 @@ export function ProductNav() {
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors",
-                    active ? "bg-blue-50 text-blue-700" : "text-zinc-700 hover:bg-zinc-100",
+                    "inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors",
+                    active ? "bg-zinc-900 text-white" : "text-zinc-700 hover:bg-zinc-100",
                   )}
                 >
-                  <Icon className={cn("h-4 w-4", active ? "text-blue-600" : "text-zinc-400")} />
+                  <Icon className={cn("h-4 w-4", active ? "text-blue-300" : "text-zinc-400")} />
                   <span className={href === "/command-center" ? "hidden md:inline" : undefined}>{label}</span>
                 </Link>
               );

@@ -81,11 +81,11 @@ export default function ReportView({ reportId }: { reportId: string }) {
   return (
     <div className="space-y-5">
       {/* Summary */}
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+      <div className="fin-card p-6 md:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-600">Interview Ready report</p>
-            <h2 className="mt-0.5 text-lg font-bold text-zinc-900">
+            <p className="fin-eyebrow fin-live">Interview Ready report</p>
+            <h2 className="fin-title mt-1.5 text-[clamp(1.6rem,3vw,2.2rem)]">
               {meta?.role_title || "…"}{meta?.company_name ? ` · ${meta.company_name}` : ""}
             </h2>
             <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-zinc-500">

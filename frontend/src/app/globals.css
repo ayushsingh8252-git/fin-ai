@@ -7,10 +7,11 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-inter);
-  --font-serif: var(--font-display-serif), Georgia, serif;
+  --font-sans: var(--font-dm-sans), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --font-heading: var(--font-dm-sans), system-ui, sans-serif;
+  --font-serif: var(--font-garamond), Georgia, serif;
+  --font-display: var(--font-garamond), Georgia, serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -84,12 +85,69 @@
   --sidebar-ring: oklch(0.708 0 0);
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   FIN DESIGN SYSTEM — warm paper + ink + one purple accent.
+   Remapping Tailwind's own palette variables means every existing page
+   (zinc greys, blue accents, white cards) adopts the system at once,
+   without touching each page's markup.
+   ═══════════════════════════════════════════════════════════════════ */
+@theme {
+  /* Warm neutrals replace cool zinc */
+  --color-zinc-50: #fbf9f4;
+  --color-zinc-100: #f3efe7;
+  --color-zinc-200: #e9e3d6;
+  --color-zinc-300: #d8cfbe;
+  --color-zinc-400: #a59d8d;
+  --color-zinc-500: #8d8577;
+  --color-zinc-600: #6b645a;
+  --color-zinc-700: #4e4a41;
+  --color-zinc-800: #36322b;
+  --color-zinc-900: #23201b;
+  --color-zinc-950: #17140f;
+  /* One accent: purple replaces blue */
+  --color-blue-50: #f6f3fe;
+  --color-blue-100: #efeafc;
+  --color-blue-200: #e1d7fb;
+  --color-blue-300: #c9b8ff;
+  --color-blue-400: #a58bf5;
+  --color-blue-500: #7a5ae4;
+  --color-blue-600: #5536c4;
+  --color-blue-700: #4729a8;
+  --color-blue-800: #3a2289;
+  --color-blue-900: #2d1b6b;
+  --color-blue-950: #1c1145;
+  /* Paper-white surfaces */
+  --color-white: #fffdf9;
+}
+
+:root {
+  --fin-bg: #f8f5ef;
+  --fin-surface: #fffdf9;
+  --fin-ink: #23201b;
+  --fin-ink-2: #4e4a41;
+  --fin-muted: #8d8577;
+  --fin-line: rgba(35, 32, 27, 0.09);
+  --fin-line-2: rgba(35, 32, 27, 0.16);
+  --fin-accent: #5536c4;
+  --fin-accent-soft: #efeafc;
+  --fin-ok: #2f7a55;
+  --fin-gold: #d9a441;
+  --fin-shadow: 0 1px 2px rgba(35, 32, 27, 0.05), 0 12px 32px -12px rgba(58, 48, 30, 0.16);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-white text-zinc-900;
+    background-color: var(--fin-bg);
+    color: var(--fin-ink);
+  }
+  /* Page titles everywhere use the display serif; weight/size utilities
+     on each page still apply on top. */
+  h1 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
   }
   html {
     @apply font-sans;
@@ -104,7 +162,7 @@
 
 .bg-white-grid {
   position: relative;
-  background-color: #FFFFFF;
+  background-color: var(--fin-bg);
 }
 /* Honeycomb line lattice — replaces the old plain crosshatch grid with a
    tileable hex-outline pattern for a more premium backdrop. Each tile draws
@@ -118,7 +176,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48.5' height='84' viewBox='0 0 48.5 84'%3E%3Cpath d='M0,-28 L24.25,-14 L24.25,14 L0,28 L-24.25,14 L-24.25,-14 Z' fill='none' stroke='rgba(37,99,235,0.11)' stroke-width='1'/%3E%3Cpath d='M24.25,14 L48.5,28 L48.5,56 L24.25,70 L0,56 L0,28 Z' fill='none' stroke='rgba(37,99,235,0.11)' stroke-width='1'/%3E%3Ccircle cx='0' cy='0' r='1.6' fill='rgba(37,99,235,0.22)'/%3E%3Ccircle cx='24.25' cy='42' r='1.6' fill='rgba(37,99,235,0.22)'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48.5' height='84' viewBox='0 0 48.5 84'%3E%3Cpath d='M0,-28 L24.25,-14 L24.25,14 L0,28 L-24.25,14 L-24.25,-14 Z' fill='none' stroke='rgba(85,54,196,0.07)' stroke-width='1'/%3E%3Cpath d='M24.25,14 L48.5,28 L48.5,56 L24.25,70 L0,56 L0,28 Z' fill='none' stroke='rgba(85,54,196,0.07)' stroke-width='1'/%3E%3Ccircle cx='0' cy='0' r='1.6' fill='rgba(85,54,196,0.16)'/%3E%3Ccircle cx='24.25' cy='42' r='1.6' fill='rgba(85,54,196,0.16)'/%3E%3C/svg%3E");
   background-size: 48.5px 84px;
   -webkit-mask-image: radial-gradient(ellipse 1200px 780px at 50% 0%, black 0%, black 35%, transparent 88%);
   mask-image: radial-gradient(ellipse 1200px 780px at 50% 0%, black 0%, black 35%, transparent 88%);
@@ -135,7 +193,7 @@
   width: min(1000px, 90vw);
   height: 560px;
   transform: translateX(-50%);
-  background: radial-gradient(ellipse at center, rgba(37, 99, 235, 0.07), transparent 72%);
+  background: radial-gradient(ellipse at center, rgba(85, 54, 196, 0.06), transparent 72%);
   pointer-events: none;
   z-index: 0;
 }
@@ -448,4 +506,165 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   FIN DESIGN SYSTEM — shared components (used by every page)
+   ═══════════════════════════════════════════════════════════════════ */
+@layer components {
+  /* Display title: serif, tight; <em> inside turns purple italic. */
+  .fin-title {
+    font-family: var(--font-display);
+    font-weight: 500;
+    line-height: 1.06;
+    letter-spacing: -0.018em;
+    color: var(--fin-ink);
+    text-wrap: balance;
+  }
+  .fin-title em,
+  .fin-accent {
+    font-style: italic;
+    color: var(--fin-accent);
+  }
+
+  /* Highlighted phrase chip: purple pill, serif italic, slight tilt. */
+  .fin-mark {
+    display: inline-block;
+    padding: 0.05em 0.45em 0.12em;
+    border-radius: 0.4em;
+    background: linear-gradient(180deg, #7a5ae4, #5536c4);
+    color: #fffdf9;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 500;
+    transform: rotate(-2deg);
+    box-shadow: 0 6px 18px -6px rgba(85, 54, 196, 0.55);
+  }
+
+  /* Small mono label above titles: "01 · FOR HR" */
+  .fin-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--fin-muted);
+  }
+
+  /* Buttons: dark ink pill with a gold underside; light variant */
+  .fin-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+    height: 2.75rem;
+    padding: 0 1.25rem;
+    border-radius: 999px;
+    background: var(--fin-ink);
+    color: #fffdf9;
+    font-weight: 500;
+    font-size: 0.92rem;
+    box-shadow: inset 0 -2px 0 var(--fin-gold), 0 1px 2px rgba(0, 0, 0, 0.2), 0 10px 22px rgba(35, 32, 27, 0.18);
+    transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .fin-pill:hover { background: #36322b; transform: translateY(-1px); }
+  .fin-pill:active { transform: scale(0.97); }
+  .fin-pill:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+  .fin-pill-light {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+    height: 2.75rem;
+    padding: 0 1.25rem;
+    border-radius: 999px;
+    background: var(--fin-surface);
+    color: var(--fin-ink);
+    font-weight: 500;
+    font-size: 0.92rem;
+    box-shadow: inset 0 0 0 1px var(--fin-line-2), 0 8px 20px rgba(58, 48, 30, 0.08);
+    transition: transform 0.15s ease, background-color 0.15s ease;
+  }
+  .fin-pill-light:hover { background: #fbf7ee; transform: translateY(-1px); }
+
+  /* Surfaces */
+  .fin-card {
+    border-radius: 28px;
+    background: var(--fin-surface);
+    box-shadow: inset 0 0 0 1px var(--fin-line), var(--fin-shadow);
+  }
+  .fin-glass {
+    border-radius: 32px;
+    background: rgba(255, 253, 249, 0.72);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    backdrop-filter: blur(18px) saturate(1.2);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), 0 30px 80px -30px rgba(40, 52, 90, 0.35);
+  }
+
+  /* Segmented pill tabs: active tab is solid ink */
+  .fin-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .fin-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    height: 2.6rem;
+    padding: 0 1.05rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--fin-ink-2);
+    background: var(--fin-surface);
+    box-shadow: inset 0 0 0 1px var(--fin-line-2);
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .fin-tab:hover { background: #fbf7ee; }
+  .fin-tab[aria-selected="true"],
+  .fin-tab[aria-current="page"],
+  .fin-tab.is-on {
+    background: var(--fin-ink);
+    color: #fffdf9;
+    box-shadow: inset 0 -2px 0 var(--fin-gold);
+  }
+  .fin-tab small {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    opacity: 0.6;
+  }
+
+  /* Live / status dot */
+  .fin-live::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--fin-ok);
+    box-shadow: 0 0 0 3px rgba(47, 122, 85, 0.16);
+  }
+
+  /* Soft sky backdrop for hero sections (pure CSS, no imagery) */
+  .fin-sky {
+    position: relative;
+    isolation: isolate;
+    background:
+      radial-gradient(60% 50% at 18% 22%, rgba(255, 255, 255, 0.85), transparent 70%),
+      radial-gradient(45% 40% at 82% 30%, rgba(255, 247, 240, 0.7), transparent 70%),
+      radial-gradient(70% 60% at 60% 85%, rgba(255, 253, 249, 0.95), transparent 70%),
+      linear-gradient(180deg, #8fb3dc 0%, #b9cfe8 38%, #e7e6ec 72%, var(--fin-bg) 100%);
+  }
+}
+
+/* Unlayered on purpose: page titles keep the elegant display weight even
+   where a page's markup says font-bold / font-extrabold (Tailwind utilities
+   live in a cascade layer, so only an unlayered rule can override them). */
+h1 {
+  font-weight: 500;
 }
