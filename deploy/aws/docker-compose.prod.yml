@@ -1,0 +1,61 @@
+# Production overrides for the Sydney EC2 box (finaii.duckdns.org).
+# Used as: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# - Only Caddy is published (80/443); app containers are reachable only on
+#   the internal Docker network.
+# - Open demo (user's decision): no sign-in. ENVIRONMENT=development turns on
+#   the backend's dev-user bypass (api/deps.py) and the frontend sign-in gate
+#   is built off. This box uses its OWN fresh SQLite database
+#   (DATABASE_URL in docker-compose.yml), never the Neon production DB.
+# - The frontend is built with an empty NEXT_PUBLIC_API_URL, so the browser
+#   calls the API on whatever host served the page; Caddy routes /api etc.
+#   to the backend.
+services:
+  postgres:
+    ports: !reset []
+
+  redis:
+    ports: !reset []
+
+  backend:
+    ports: !reset []
+    environment:
+      ENVIRONMENT: development
+      CORS_ORIGINS: https://finaii.duckdns.org,http://ec2-13-239-121-55.ap-southeast-2.compute.amazonaws.com,http://13.239.121.55
+      PUBLIC_BASE_URL: https://finaii.duckdns.org
+      FRONTEND_BASE_URL: https://finaii.duckdns.org
+      JWT_SECRET_KEY: ${PROD_JWT_SECRET_KEY:?set PROD_JWT_SECRET_KEY in .env.prod}
+      TTS_PROVIDER: edge
+
+  celery-worker:
+    environment:
+      ENVIRONMENT: development
+      TTS_PROVIDER: edge
+
+  frontend:
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: ""
+        NEXT_PUBLIC_AUTH_GATE_ENABLED: "false"
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,25 @@
+(fin_routes) {
+	encode zstd gzip
+	@backend path /api/* /auth/google/* /webhooks/* /health /health/* /uploads/*
+	handle @backend {
+		# flush_interval -1: stream Server-Sent Events (report sections) and
+		# WebSocket frames immediately instead of buffering them.
+		reverse_proxy backend:8000 {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
+
+# Real site: automatic HTTPS (Let's Encrypt) once the DuckDNS record points here.
+finaii.duckdns.org {
+	import fin_routes
+}
+
+# Plain-HTTP access via the EC2 address, for testing before DNS is updated.
+# (Camera/microphone features need HTTPS, so use the domain for interviews.)
+http://ec2-13-239-121-55.ap-southeast-2.compute.amazonaws.com, http://13.239.121.55 {
+	import fin_routes
+}
