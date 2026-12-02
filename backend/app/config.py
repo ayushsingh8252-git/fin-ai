@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     PINECONE_INDEX_NAME: str = Field(default="policy-rules", validation_alias=AliasChoices("PINECONE_INDEX_NAME", "PINECONE_INDEX"))
 
     TAVILY_API_KEY: str = ""
+    # Apollo.io — Students "HR contacts" lookup. Empty = off; callers fall
+    # back to the Tavily LinkedIn search (agent_tools/verification_tools.py).
+    APOLLO_API_KEY: str = ""
 
     # LLMOps observability (Langfuse — https://langfuse.com). Empty keys mean
     # the feature is fully off: services/llmops.py::get_langfuse() returns

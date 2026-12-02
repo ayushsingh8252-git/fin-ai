@@ -4,13 +4,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { askAssistant } from "@/components/ai-assistant/AIAssistantWidget";
+import { AudienceSwitch } from "@/components/layout/AudienceSwitch";
 import { reopenCookieConsent } from "@/components/CookieConsent";
 import {
   Database, UserPlus, Brain, Bot, BarChart3, Shield, ArrowRight, Menu, X, Zap, Users,
   Globe, CheckCircle2, Search, FileText, Play, Radio, Pause, SkipForward, MessageSquare,
   Layers, Plug, Wallet, CalendarCheck, FileCheck, Phone, Video, ShieldCheck, Lock, Scale,
   UserCheck, ClipboardX, ShieldAlert, MousePointer2, Award, Mail, ClipboardList, Target,
-  FileSearch, ChevronDown, BriefcaseBusiness, Radar,
+  FileSearch, ChevronDown, BriefcaseBusiness, Radar, GraduationCap,
 } from "lucide-react";
 
 /* ── Inline GitHub Icon ── */
@@ -157,22 +158,16 @@ export default function LandingPage() {
           </div>
 
           <div className="hidden lg:flex items-center gap-1">
-            <Link
-              href="/recruitment"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold text-zinc-800 rounded-md hover:bg-zinc-100 transition-colors"
-            >
-              <BriefcaseBusiness className="w-4 h-4 text-blue-600" />
-              Recruitment
-            </Link>
+            <AudienceSwitch className="mr-1" />
             <Link
               href="/command-center"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium text-zinc-600 rounded-md hover:bg-zinc-100 hover:text-zinc-900 transition-colors"
+              className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium text-zinc-600 rounded-md hover:bg-zinc-100 hover:text-zinc-900 transition-colors"
             >
               <Radar className="w-4 h-4 text-zinc-400" />
               HR Command Center
             </Link>
             <Link
-              href="/recruitment"
+              href="/hr"
               className="ml-2 text-[13px] font-semibold bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors shadow-sm inline-flex items-center gap-1.5"
             >
               Try all features free
@@ -204,14 +199,17 @@ export default function LandingPage() {
                 </a>
               ))}
               <div className="pt-2 border-t border-zinc-100 mt-2 space-y-1">
-                <Link href="/recruitment" className="flex items-center gap-2 py-2 text-sm font-semibold text-zinc-800">
-                  <BriefcaseBusiness className="w-4 h-4 text-blue-600" /> Recruitment
+                <Link href="/hr" className="flex items-center gap-2 py-2 text-sm font-semibold text-zinc-800">
+                  <BriefcaseBusiness className="w-4 h-4 text-blue-600" /> For HR — all modules
+                </Link>
+                <Link href="/students" className="flex items-center gap-2 py-2 text-sm font-semibold text-zinc-800">
+                  <GraduationCap className="w-4 h-4 text-emerald-600" /> For Students — interview prep
                 </Link>
                 <Link href="/command-center" className="flex items-center gap-2 py-2 text-sm font-medium text-zinc-700">
                   <Radar className="w-4 h-4 text-zinc-400" /> HR Command Center
                 </Link>
                 <Link
-                  href="/recruitment"
+                  href="/hr"
                   className="mt-1 block text-sm font-bold bg-blue-600 text-white px-4 py-2.5 rounded-lg text-center"
                 >
                   Try all features free
@@ -249,7 +247,7 @@ export default function LandingPage() {
 
               <div className="flex flex-wrap items-center gap-3">
                 <Link
-                  href="/recruitment"
+                  href="/hr"
                   className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl text-[14px] font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-md shadow-blue-600/20 transition-all"
                 >
                   <span>Try all features free</span>

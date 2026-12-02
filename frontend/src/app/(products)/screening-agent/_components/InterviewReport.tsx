@@ -5,6 +5,17 @@ import type { EvaluationResult } from "./types";
 import FeedbackButtons from "@/components/FeedbackButtons";
 import AudioIntegrity from "./AudioIntegrity";
 import BehavioralAnalysis from "./BehavioralAnalysis";
+import PracticeCoaching from "./PracticeCoaching";
+
+/** Practice runs are coaching for the visitor, so the same LLM verdict is
+ * shown as interview readiness rather than a hire/no-hire decision. */
+const PRACTICE_LABELS: Record<string, string> = {
+  "Strong Hire": "Interview-ready",
+  Hire: "Nearly ready",
+  "Lean Hire": "Needs more practice",
+  "No Hire": "Not ready yet",
+  "Review Needed": "Feedback unavailable",
+};
 
 const RECOMMENDATION_STYLES: Record<string, { bg: string; text: string }> = {
   "Strong Hire": { bg: "bg-emerald-50 border-emerald-200", text: "text-emerald-700" },
@@ -58,24 +69,29 @@ function formatDuration(sec: number | null): string {
 export default function InterviewReport({
   evaluation,
   sessionId,
+  practice = false,
 }: {
   evaluation: EvaluationResult;
   /** Fallback subject id for feedback when this report has no persisted
    * report_id (ad-hoc practice interviews with no invite-link session). */
   sessionId?: string;
+  practice?: boolean;
 }) {
   const rec = RECOMMENDATION_STYLES[evaluation.recommendation] ?? RECOMMENDATION_STYLES["Review Needed"];
   const isDegraded = evaluation.overall_score === null;
+  const verdict = practice
+    ? PRACTICE_LABELS[evaluation.recommendation] ?? "Feedback unavailable"
+    : evaluation.recommendation || "Review Needed";
 
   return (
     <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm text-left">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-2">
           <Award className="w-4 h-4 text-blue-600" />
-          <h3 className="text-sm font-bold text-zinc-900">Detailed Interview Report</h3>
+          <h3 className="text-sm font-bold text-zinc-900">{practice ? "Practice Interview Feedback" : "Detailed Interview Report"}</h3>
         </div>
         <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${rec.bg} ${rec.text}`}>
-          {evaluation.recommendation || "Review Needed"}
+          {verdict}
         </span>
       </div>
 
@@ -96,11 +112,21 @@ export default function InterviewReport({
         />
         <StatCard label="Time Taken" value={formatDuration(evaluation.time_taken_sec)} />
         <StatCard label="Questions" value={evaluation.question_count === null ? "—" : String(evaluation.question_count)} />
-        <StatCard
-          label="Proctor Flags"
-          value={evaluation.proctor_flags_count === null ? "—" : String(evaluation.proctor_flags_count)}
-          valueClass={(evaluation.proctor_flags_count ?? 0) > 0 ? "text-red-500" : "text-emerald-600"}
-        />
+        {practice ? (
+          <StatCard
+            label="Avg. STAR score"
+            value={(() => {
+              const s = (evaluation.coaching?.per_question ?? []).map((q) => q.star_score).filter((v): v is number => v !== null);
+              return s.length ? `${Math.round(s.reduce((a, b) => a + b, 0) / s.length)}%` : "—";
+            })()}
+          />
+        ) : (
+          <StatCard
+            label="Proctor Flags"
+            value={evaluation.proctor_flags_count === null ? "—" : String(evaluation.proctor_flags_count)}
+            valueClass={(evaluation.proctor_flags_count ?? 0) > 0 ? "text-red-500" : "text-emerald-600"}
+          />
+        )}
       </div>
 
       {!isDegraded && (
@@ -183,7 +209,12 @@ export default function InterviewReport({
         </div>
       )}
 
-      {evaluation.integrity_score !== null && (
+      {practice && evaluation.coaching && <PracticeCoaching coaching={evaluation.coaching} />}
+      {practice && !evaluation.coaching && !isDegraded && (
+        <p className="mt-4 text-[11px] text-zinc-400">Per-question coaching couldn&rsquo;t be generated this time — the scores above are still valid.</p>
+      )}
+
+      {!practice && evaluation.integrity_score !== null && (
         <div className="mt-4 flex items-center gap-1.5 text-[11px] text-zinc-400">
           <ShieldAlert className="w-3.5 h-3.5" /> BrewShield integrity score:{" "}
           <span className="font-semibold text-zinc-600">{evaluation.integrity_score}/100</span>

@@ -1,3 +1,4 @@
+import asyncio
 import os
 import time
 import uuid
@@ -18,6 +19,7 @@ from .deps import get_current_user
 from ..services import interview_transcript
 from ..services.interview_service import generate_evaluation, generate_next_turn, stream_next_turn
 from ..services.guardrails import check_input, check_output
+from ..services.practice_coaching import generate_practice_coaching
 from ..services.llmops import llmops_context
 from ..services.llmops_identity import LLMOpsIdentity, get_llmops_identity
 
@@ -81,6 +83,10 @@ class InterviewEvaluationRequest(BaseModel):
     question_count: Optional[int] = None
     proctor_flags_count: Optional[int] = None
     integrity_score: Optional[int] = None
+    # "practice" = Students > Mock Interview: also returns per-question
+    # coaching (services/practice_coaching.py). Only honored without a
+    # session_id, so it can never touch an invite-link (HR) interview.
+    mode: Optional[str] = None
 
 
 def _serialize_interview_report(result: models.ScreeningResult) -> dict:
@@ -176,9 +182,17 @@ async def interview_evaluate(
                 history, transcript_verified = interview_transcript.transcript_for_evaluation(db, payload.session_id, history)
             except interview_transcript.TranscriptMismatch as e:
                 raise HTTPException(status_code=409, detail=str(e))
-        evaluation = await run_in_threadpool(
-            generate_evaluation, history, payload.role_title, payload.jd_text, payload.resume_skills or None,
-        )
+        eval_args = (history, payload.role_title, payload.jd_text, payload.resume_skills or None)
+        practice = payload.mode == "practice" and not payload.session_id
+        if practice:
+            # Two independent LLM calls — run side by side, not one after the other.
+            evaluation, coaching = await asyncio.gather(
+                run_in_threadpool(generate_evaluation, *eval_args),
+                run_in_threadpool(generate_practice_coaching, *eval_args),
+            )
+        else:
+            evaluation = await run_in_threadpool(generate_evaluation, *eval_args)
+            coaching = None
         if payload.session_id and evaluation.pop("evaluation_unavailable", False):
             # Don't close an invite-link interview on a non-evaluation: the
             # transcript stays on the session and the candidate can resubmit.
@@ -201,6 +215,13 @@ async def interview_evaluate(
         evaluation["question_count"] = payload.question_count
         evaluation["proctor_flags_count"] = payload.proctor_flags_count
         evaluation["integrity_score"] = payload.integrity_score
+
+        if coaching:
+            for item in coaching["per_question"]:
+                for key in ("what_worked", "what_was_missing", "stronger_answer"):
+                    if item.get(key):
+                        item[key] = check_output(item[key]).text
+            evaluation["coaching"] = coaching
 
         audio_integrity = None
         if payload.session_id:

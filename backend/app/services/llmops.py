@@ -244,6 +244,31 @@ def observe_operation(
         yield observation
 
 
+_CALLBACK_HANDLER_UNAVAILABLE = False
+
+
+def _langchain_callback_handler():
+    """langfuse.langchain.CallbackHandler, or None if it can't be imported.
+
+    Newer langfuse releases (seen with 4.18 in the Docker image) raise
+    ImportError from that module unless the full `langchain` package is
+    installed — this project only installs langchain-core. That ImportError
+    used to propagate out of every LCEL call (resume profile, JD profile,
+    fraud reasoning), silently emptying the resume profile behind every
+    screening interview. Tracing is optional; the LLM call is not.
+    """
+    global _CALLBACK_HANDLER_UNAVAILABLE
+    if _CALLBACK_HANDLER_UNAVAILABLE:
+        return None
+    try:
+        from langfuse.langchain import CallbackHandler
+        return CallbackHandler
+    except Exception as e:  # ImportError, or a broken optional dependency
+        _CALLBACK_HANDLER_UNAVAILABLE = True
+        logger.warning("[LLMOps] LangChain tracing disabled — Langfuse CallbackHandler unavailable: %s", e)
+        return None
+
+
 def langchain_invoke_kwargs(
     langfuse_trace_id: str | None,
     prompt_metadata: dict[str, Any] | None = None,
@@ -261,9 +286,11 @@ def langchain_invoke_kwargs(
     """
     if get_langfuse() is None or not langfuse_trace_id:
         return {}
-    from langfuse.langchain import CallbackHandler
+    handler_cls = _langchain_callback_handler()
+    if handler_cls is None:
+        return {}
     config: dict[str, Any] = {
-        "callbacks": [CallbackHandler(trace_context={"trace_id": langfuse_trace_id})],
+        "callbacks": [handler_cls(trace_context={"trace_id": langfuse_trace_id})],
     }
     if prompt_metadata:
         config["metadata"] = prompt_metadata

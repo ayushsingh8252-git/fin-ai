@@ -13,6 +13,7 @@ import { ToastProvider, useToast } from "@/components/ui/toast";
 import { errorMessage, getMe, seedDemoPipeline, sendPresenceHeartbeat, type Me, type UserRole } from "@/lib/recruitmentApi";
 import { useAuth } from "@/contexts/AuthContext";
 import { ProductMenu } from "@/components/layout/ProductMenu";
+import { AudienceSwitch } from "@/components/layout/AudienceSwitch";
 import { TryFreeBanner } from "@/components/TryFreeBanner";
 import { TalentBrandMarkSvg } from "./indicators";
 import { cn } from "@/lib/utils";
@@ -198,6 +199,7 @@ function ShellContent({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <AudienceSwitch className="hidden md:inline-flex" />
             {value?.me.role === "hr_admin" && (
               <Button
                 variant="ghost"

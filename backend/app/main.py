@@ -7,7 +7,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 import os
 from .config import settings
-from .api import upload, query, rules, audio, fraud, interview, auth, telephonic, hiring, screening, orchestrator, mcp, observability, google_oauth, agent, whatsapp, voice, outcomes, feedback, evals, health, recruitment, recruitment_analytics
+from .api import upload, query, rules, audio, fraud, interview, auth, telephonic, hiring, screening, orchestrator, mcp, observability, google_oauth, agent, whatsapp, voice, outcomes, feedback, evals, health, recruitment, recruitment_analytics, students
 from .api.deps import get_current_user
 from .database import engine
 from .rate_limit import limiter
@@ -324,6 +324,8 @@ app.include_router(auth.router, prefix="/api/v1")
 app.include_router(telephonic.router, prefix="/api/v1", dependencies=_auth_guard)
 app.include_router(hiring.router, prefix="/api/v1", dependencies=_auth_guard)
 app.include_router(screening.router, prefix="/api/v1")
+# Students page: open demo, no auth guard — rate-limited per IP instead (api/students.py).
+app.include_router(students.router, prefix="/api/v1")
 app.include_router(orchestrator.router, prefix="/api/v1", dependencies=_auth_guard)
 app.include_router(mcp.router, prefix="/api/v1", dependencies=_auth_guard)
 app.include_router(observability.router, prefix="/api/v1", dependencies=_auth_guard)

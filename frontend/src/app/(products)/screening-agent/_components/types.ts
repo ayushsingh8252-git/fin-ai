@@ -42,6 +42,26 @@ export interface EvaluationResult {
   created_at?: string | null;
   candidate_name?: string | null;
   role_title?: string | null;
+  /** Only on practice-mode evaluations (Students > Mock Interview). */
+  coaching?: PracticeCoaching | null;
+}
+
+export interface QuestionFeedback {
+  question: string;
+  answer: string;
+  star_score: number | null;
+  what_worked: string;
+  what_was_missing: string;
+  stronger_answer: string;
+}
+
+export interface PracticeCoaching {
+  technical_accuracy_score: number | null;
+  answer_structure_score: number | null;
+  confidence_from_wording: string;
+  per_question: QuestionFeedback[];
+  knowledge_gaps: { skill: string; evidence: string }[];
+  practice_next: string[];
 }
 
 export type QuestionCategory = "greeting" | "resume" | "jd_role";

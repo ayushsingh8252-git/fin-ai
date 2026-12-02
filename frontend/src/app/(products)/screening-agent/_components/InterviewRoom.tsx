@@ -173,6 +173,13 @@ export interface InterviewRoomProps {
   /** Invite-link mode: the candidate sees a submission confirmation, not the
    * scored report — that evaluation is for the hiring team (Recruitment). */
   candidateView?: boolean;
+  /** Students > Mock Interview: a visitor rehearsing for a real job. No
+   * invite button, no HR role memory, and the report adds per-question
+   * coaching instead of reading as a hiring verdict. Never combined with
+   * sessionId (practice runs are never persisted). */
+  practice?: boolean;
+  /** Resume already chosen on the Students page, so it isn't asked twice. */
+  initialResumeFile?: File | null;
 }
 
 export default function InterviewRoom({
@@ -182,6 +189,8 @@ export default function InterviewRoom({
   email,
   roleFieldsLocked = false,
   candidateView = false,
+  practice = false,
+  initialResumeFile = null,
 }: InterviewRoomProps) {
   const {
     videoRef, state: proctoring, faceBoxes,
@@ -191,7 +200,7 @@ export default function InterviewRoom({
 
   const [roleTitle, setRoleTitle] = useState(initialRoleTitle);
   const [jdText, setJdText] = useState(initialJdText);
-  const [resumeFile, setResumeFile] = useState<File | null>(null);
+  const [resumeFile, setResumeFile] = useState<File | null>(initialResumeFile);
   const [resumeError, setResumeError] = useState<string | null>(null);
   const [phase, setPhase] = useState<InterviewPhase>("setup");
   const [transcript, setTranscript] = useState<TranscriptTurn[]>([]);
@@ -569,6 +578,7 @@ export default function InterviewRoom({
               history: history.map((t) => ({ role: t.role, text: t.text })),
               role_title: roleTitle || DEFAULT_ROLE,
               session_id: sessionId,
+              mode: practice && !sessionId ? "practice" : undefined,
               jd_text: jdText || undefined,
               resume_skills: resumeSkillsRef.current,
               candidate_name: candidateName || undefined,
@@ -594,7 +604,7 @@ export default function InterviewRoom({
       }
       setPhase("complete");
     },
-    [roleTitle, jdText, sessionId, candidateName, email, proctoring.flags.length, proctoring.integrityScore],
+    [roleTitle, jdText, sessionId, practice, candidateName, email, proctoring.flags.length, proctoring.integrityScore],
   );
 
   /** Asks the LLM for the interviewer's next line with WebSocket streaming acceleration */
@@ -956,6 +966,7 @@ export default function InterviewRoom({
       formData.append("role_title", roleTitle || DEFAULT_ROLE);
       formData.append("jd_text", jdText || "");
       if (sessionId) formData.append("session_id", sessionId);
+      if (practice && !sessionId) formData.append("mode", "practice");
 
       // 60 s: this call makes two sequential LLM calls (resume profile +
       // question set); measured 17-19 s EACH on 2026-09-30 (incl. a 2-5 s
@@ -984,7 +995,7 @@ export default function InterviewRoom({
       setPhase("error");
     }
   }, [
-    resumeFile, roleTitle, jdText, sessionId, startProctoring, addTurn, speak, getPlayer,
+    resumeFile, roleTitle, jdText, sessionId, practice, startProctoring, addTurn, speak, getPlayer,
     screenRecordingEnabled, startScreenRecording, behavioralRecordingConsent, startBehavioralRecording,
     speakerMonitorConsent, startSpeakerCapture,
   ]);
@@ -1239,10 +1250,10 @@ export default function InterviewRoom({
         <div className="p-4 sm:p-5 flex items-center justify-between border-b border-zinc-100 flex-wrap gap-3">
           <div className="flex items-center gap-2 text-zinc-500">
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-xs font-bold text-white">A</span>
-            <span className="text-sm font-bold text-zinc-800">Fin AI · Screening Agent</span>
+            <span className="text-sm font-bold text-zinc-800">Fin AI · {practice ? "Mock Interview" : "Screening Agent"}</span>
           </div>
           <div className="flex items-center gap-2">
-            {!roleFieldsLocked && (
+            {!roleFieldsLocked && !practice && (
               <button
                 onClick={() => setInviteOpen((v) => !v)}
                 className="rounded-xl border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50"
@@ -1255,7 +1266,7 @@ export default function InterviewRoom({
               disabled={!canStart}
               className="rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-zinc-300"
             >
-              Start Interview
+              {practice ? "Start Practice Interview" : "Start Interview"}
             </button>
           </div>
         </div>
@@ -1299,7 +1310,7 @@ export default function InterviewRoom({
         <div className="grid sm:grid-cols-2 gap-4 p-4 sm:p-5 border-b border-zinc-100 bg-zinc-50/60">
           <label className="block">
             <span className="text-[11px] font-semibold text-zinc-500 mb-1 block">
-              Role being screened for <span className="text-red-500">*</span>
+              {practice ? "Role you're practicing for" : "Role being screened for"} <span className="text-red-500">*</span>
             </span>
             <input
               value={roleTitle}
@@ -1345,7 +1356,9 @@ export default function InterviewRoom({
 
         <div className="p-4 sm:p-5 flex flex-col gap-3">
           <p className="text-xs text-zinc-400">
-            Your camera and microphone will be used for a live, proctored interview once you start.
+            {practice
+              ? "Your camera and microphone are used during the practice interview. Nothing is recorded or saved — the feedback is shown only to you."
+              : "Your camera and microphone will be used for a live, proctored interview once you start."}
           </p>
           <label className="flex items-center gap-2 text-xs font-medium text-zinc-600 cursor-pointer w-fit">
             <input
@@ -1492,10 +1505,10 @@ export default function InterviewRoom({
           <div>
             <div className="flex items-center gap-2 text-xs font-mono font-bold text-emerald-700 uppercase">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              <span>Interview Complete · Candidate Assessment Report</span>
+              <span>{practice ? "Practice Complete · Your Feedback" : "Interview Complete · Candidate Assessment Report"}</span>
             </div>
             <h1 className="text-2xl font-extrabold text-zinc-900 mt-1">
-              Evaluation for {candidateName || "candidate"}
+              {practice ? `How you did${candidateName ? `, ${candidateName.split(" ")[0]}` : ""}` : `Evaluation for ${candidateName || "candidate"}`}
             </h1>
             <p className="text-xs text-zinc-500 mt-0.5">
               Role: {roleTitle || DEFAULT_ROLE} · Duration {formatClock(elapsedMs)} · {candidateTurnsSoFar} answer
@@ -1515,12 +1528,12 @@ export default function InterviewRoom({
               onClick={() => setPhase("setup")}
               className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
             >
-              Start New Screen
+              {practice ? "Practice Again" : "Start New Screen"}
             </button>
           </div>
         </div>
 
-        <InterviewReport evaluation={evaluation} sessionId={sessionId} />
+        <InterviewReport evaluation={evaluation} sessionId={sessionId} practice={practice} />
       </div>
     );
   }

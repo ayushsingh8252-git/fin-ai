@@ -7,6 +7,7 @@ import { BriefcaseBusiness, ChevronDown, LogOut, Radar } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/BrandMark";
+import { AudienceSwitch } from "./AudienceSwitch";
 import { ProductMenu } from "./ProductMenu";
 import { isActivePath } from "./products";
 
@@ -56,6 +57,7 @@ export function ProductNav() {
           </nav>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <AudienceSwitch className="hidden sm:inline-flex" />
           <ProductMenu align="right" />
           <UserMenu />
         </div>

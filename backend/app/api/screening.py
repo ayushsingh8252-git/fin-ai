@@ -2,7 +2,7 @@ import os
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
@@ -12,6 +12,7 @@ from .deps import get_current_user
 from ..config import settings
 from ..database import get_db
 from ..memory import global_memory, orchestrator
+from ..rate_limit import limiter
 from ..services import interview_transcript
 from ..services.email_service import send_invite_email
 from ..services.screening_service import (
@@ -33,11 +34,16 @@ router = APIRouter(prefix="/screening", tags=["screening"])
 
 
 @router.post("/start")
+@limiter.limit("10/minute;60/day")
 async def start_screening(
+    request: Request,
     resume: UploadFile = File(...),
     role_title: str = Form(...),
     jd_text: str = Form(""),
     session_id: Optional[str] = Form(None),
+    # "practice" = Students > Mock Interview: a visitor rehearsing, not a real
+    # candidate, so it must not grow HR's shared Role memory below.
+    mode: str = Form(""),
     db: Session = Depends(get_db),
 ):
     ext = os.path.splitext(resume.filename or "")[1].lower()
@@ -54,7 +60,8 @@ async def start_screening(
     # Shared/global memory: every real screening session that names a role
     # grows the Role table, so it's populated from actual usage rather than
     # needing to be seeded by hand.
-    global_memory.upsert_role(role_title.strip(), jd_text=jd_text or "")
+    if mode != "practice":
+        global_memory.upsert_role(role_title.strip(), jd_text=jd_text or "")
 
     session = None
     if session_id:
