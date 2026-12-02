@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
-  AlertTriangle, Building2, CheckCircle2, ChevronDown, FileText, Link2, Loader2, Mic, Sparkles, Upload,
+  AlertTriangle, Building2, CheckCircle2, ChevronDown, ClipboardList, FileText, Link2, Loader2, Mic, Sparkles, Upload,
 } from "lucide-react";
+import ReportView from "./_components/ReportView";
+import { createReport } from "./_components/useReportStream";
 import { BrandMark } from "@/components/BrandMark";
 import { AudienceSwitch } from "@/components/layout/AudienceSwitch";
 import { getApiBaseUrl } from "@/lib/apiConfig";
@@ -45,7 +48,16 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 const inputCls =
   "w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100";
 
+/** useSearchParams needs a Suspense boundary for static rendering. */
 export default function StudentsPage() {
+  return (
+    <Suspense fallback={null}>
+      <StudentsPageInner />
+    </Suspense>
+  );
+}
+
+function StudentsPageInner() {
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [resumeError, setResumeError] = useState<string | null>(null);
   const [jdMode, setJdMode] = useState<JdMode>("link");
@@ -69,8 +81,43 @@ export default function StudentsPage() {
   // interview card remounts with the new resume / role / JD.
   const [contextVersion, setContextVersion] = useState(0);
 
+  const [tab, setTab] = useState<"report" | "interview">("report");
+  const [building, setBuilding] = useState(false);
+  const [buildError, setBuildError] = useState<string | null>(null);
+
+  // The open report lives in the URL (/students?report=<id>), so it survives
+  // a refresh and the link can be shared.
+  const router = useRouter();
+  const urlReport = useSearchParams().get("report");
+  const reportId = urlReport && /^[a-f0-9]{32}$/.test(urlReport) ? urlReport : null;
+
   const hasJdInput = jdMode === "link" ? jdUrl.trim().length > 0 : jdPasted.trim().length > 0;
+  // Pasted text counts even if "Read job details" wasn't clicked.
+  const effectiveJd = jdText || (jdMode === "paste" ? jdPasted.trim() : "");
   const ready = Boolean(resumeFile && committedRole);
+  const canBuild = Boolean(resumeFile && committedRole && effectiveJd.length >= 80);
+
+  const buildReport = async () => {
+    if (!resumeFile || !canBuild) return;
+    setBuilding(true);
+    setBuildError(null);
+    try {
+      const id = await createReport({
+        resume: resumeFile,
+        roleTitle: committedRole,
+        jdText: effectiveJd,
+        companyName: companyName.trim(),
+        companyUrl: companyUrl.trim() || context?.company?.url || "",
+      });
+      router.replace(`/students?report=${id}`, { scroll: false });
+    } catch (e) {
+      setBuildError(e instanceof Error ? e.message : "Couldn't start the report.");
+    } finally {
+      setBuilding(false);
+    }
+  };
+
+  const startOver = () => router.replace("/students", { scroll: false });
   const commitRole = () => {
     const next = roleTitle.trim();
     if (next !== committedRole) {
@@ -145,8 +192,9 @@ export default function StudentsPage() {
         </div>
         <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">Get interview-ready for a specific job</h1>
         <p className="mt-2 max-w-2xl text-sm text-zinc-600">
-          Add your resume and the job you&rsquo;re applying for. Then practice a voice interview built around that exact
-          role, and get question-by-question coaching.
+          Add your resume and the job you&rsquo;re applying for. Get a full report — resume review, a tailored resume,
+          likely interview questions, skills to learn and company insights — then practice a voice interview for that
+          exact role.
         </p>
 
         {/* Step 1 — target job */}
@@ -306,19 +354,58 @@ export default function StudentsPage() {
           )}
         </section>
 
-        {/* Step 2 — mock interview */}
+        {/* Step 2 — report / mock interview */}
         <section className="mt-6">
-          <div className="mb-3 flex items-center gap-2">
+          <div className="mb-3 flex flex-wrap items-center gap-3">
             <span className={cn(
               "flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold text-white",
-              ready ? "bg-emerald-600" : "bg-zinc-300",
+              ready || reportId ? "bg-emerald-600" : "bg-zinc-300",
             )}>2</span>
-            <h2 className="flex items-center gap-1.5 text-sm font-semibold">
-              <Mic className="h-4 w-4 text-zinc-500" /> Mock interview
-            </h2>
+            <div role="tablist" className="inline-flex rounded-lg border border-zinc-200 bg-zinc-100 p-0.5">
+              {([
+                { key: "report", label: "Interview Ready report", icon: ClipboardList },
+                { key: "interview", label: "Mock interview", icon: Mic },
+              ] as const).map(({ key, label, icon: Icon }) => (
+                <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+                  className={cn("inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold",
+                    tab === key ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800")}>
+                  <Icon className="h-4 w-4" /> {label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {ready ? (
+          {tab === "report" ? (
+            reportId ? (
+              <div>
+                <div className="mb-3 flex justify-end">
+                  <button type="button" onClick={startOver} className="text-[12px] font-medium text-zinc-500 hover:text-zinc-900 hover:underline">
+                    Start a new report
+                  </button>
+                </div>
+                <ReportView key={reportId} reportId={reportId} />
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-zinc-200 bg-white p-6 text-center shadow-sm">
+                <p className="text-sm font-semibold text-zinc-900">Your report for this job</p>
+                <p className="mx-auto mt-1 max-w-lg text-xs text-zinc-500">
+                  Resume review · tailored resume (PDF &amp; Word) · likely interview questions with answers · resources for
+                  missing skills · company insights. Takes about a minute — sections appear as they&rsquo;re ready.
+                </p>
+                <button type="button" onClick={buildReport} disabled={!canBuild || building}
+                  className="mt-4 inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-zinc-300">
+                  {building ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                  {building ? "Starting…" : "Build my report"}
+                </button>
+                {!canBuild && (
+                  <p className="mt-2 text-[11px] text-zinc-400">
+                    {!resumeFile ? "Upload your resume" : !committedRole ? "Add the role" : "Add the job description"} in step 1 first.
+                  </p>
+                )}
+                {buildError && <p className="mt-2 text-xs text-red-600">{buildError}</p>}
+              </div>
+            )
+          ) : ready ? (
             <InterviewRoom
               key={contextVersion}
               practice

@@ -964,3 +964,57 @@ class Offer(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
+
+
+# ---------------------------------------------------------------------------
+# Students (sign-in-free open demo — api/students.py). No user FK on purpose:
+# visitors have no account. Rows carry expires_at and are purged after it
+# (services/students/store.py), because they hold a visitor's resume text.
+# ---------------------------------------------------------------------------
+
+class StudentReport(Base):
+    """One Interview Ready report: a resume measured against one job."""
+
+    __tablename__ = "student_reports"
+
+    id = Column(String, primary_key=True, index=True)
+    status = Column(String, nullable=False, default="pending")  # pending | running | complete | failed
+    role_title = Column(String, nullable=False)
+    company_name = Column(String, nullable=True)
+    company_url = Column(String, nullable=True)
+    jd_text = Column(Text, nullable=False)
+    resume_text = Column(Text, nullable=False)
+    resume_filename = Column(String, nullable=True)
+    # {"resume_review": {...}, "tailored_resume": {...}, ...} — each value is
+    # either the section payload or {"error": "..."} if that section failed.
+    sections = Column(JSON, default=dict)
+    ip_hash = Column(String, nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+
+
+class StudentResumeVersion(Base):
+    """A tailored resume generated for a report. Regenerating adds v2, v3…
+    instead of overwriting, so every version stays downloadable."""
+
+    __tablename__ = "student_resume_versions"
+    __table_args__ = (UniqueConstraint("report_id", "version", name="uq_student_resume_version"),)
+
+    id = Column(String, primary_key=True, index=True)
+    report_id = Column(String, ForeignKey("student_reports.id", ondelete="CASCADE"), nullable=False, index=True)
+    version = Column(Integer, nullable=False)
+    content = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class WebIntelCache(Base):
+    """7-day cache of public web/company lookups (Tavily, Apollo), keyed by
+    e.g. "company:razorpay.com" — many students target the same companies,
+    and Tavily's free tier is ~1,000 credits/month."""
+
+    __tablename__ = "web_intel_cache"
+
+    key = Column(String, primary_key=True)
+    payload = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
