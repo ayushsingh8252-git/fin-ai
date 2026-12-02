@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from ..models import (
-    Application, Candidate, CandidateActivity, Interview, ResumeUpload, Role, User,
+    Application, Candidate, CandidateActivity, Interview, ResumeBatch, ResumeUpload, Role, User,
     HR_ADMIN, RECRUITER, HIRING_MANAGER, INTERVIEWER,
     STAGE_APPLIED, STAGE_PROCESSING, STAGE_SCREENING, STAGE_SHORTLISTED, STAGE_INTERVIEW,
     STAGE_SELECTED, STAGE_OFFER, STAGE_HIRED, STAGE_REJECTED, STAGE_WITHDRAWN, ALL_STAGES,
@@ -854,7 +854,11 @@ def _write_phase(db, upload_id, job_id, filename, fields, match, skip_reason, em
         for column, value in build_score_update(fields, match, skip_reason).items():
             setattr(application, column, value)
 
-    activity_base = dict(candidate_id=candidate.id, application_id=application.id, job_id=job_id)
+    batch = db.get(ResumeBatch, upload.batch_id) if upload and upload.batch_id else None
+    activity_base = dict(
+        candidate_id=candidate.id, application_id=application.id, job_id=job_id,
+        actor_user_id=batch.uploaded_by if batch else None,
+    )
     if created_candidate:
         record_activity(
             db, event_type="candidate.created", actor_type=ACTOR_SYSTEM,

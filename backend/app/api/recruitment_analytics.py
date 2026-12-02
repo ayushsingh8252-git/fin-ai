@@ -1,4 +1,4 @@
-"""Recruitment Analytics API — GET /api/v1/recruitment/analytics/*.
+"""Recruitment Analytics API — /api/v1/recruitment/analytics/*.
 
 Thin wrapper over services/recruitment_analytics.py, which does the actual
 aggregation. Mounted (see main.py) behind the same blanket auth guard as
@@ -6,12 +6,24 @@ every other router, then additionally gated per-endpoint by
 ACTION_VIEW_ANALYTICS — hr_admin, recruiter and hiring_manager can see
 workspace-wide usage numbers; interviewer cannot (same boundary
 ACTION_VIEW_TIMELINE already draws for the candidate audit trail).
+
+The two /presence/* endpoints are the exception to that gating: they back
+services/presence.py's "Active Users Now" heartbeat. POST /presence/heartbeat
+is gated by plain ACTION_VIEW instead — any signed-in recruitment user (not
+just roles allowed to *see* analytics) should be countable as present, the
+same way an interviewer's page views still count toward web analytics on
+most products even though they can't open the analytics dashboard.
+GET /active-now (the aggregate count) stays behind ACTION_VIEW_ANALYTICS
+like every other metric here, and exposes nothing but a number — no user
+ids, emails or names ever leave services/presence.py's Redis sorted set
+through this route.
 """
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import User
+from ..services import presence
 from ..services import recruitment_analytics as analytics
 from ..services import recruitment_service as rs
 from .deps import get_current_user
@@ -63,3 +75,19 @@ def get_recent_activity(
 ):
     _require_analytics_access(user)
     return {"items": analytics.recent_activity(db, limit=limit)}
+
+
+@router.post("/presence/heartbeat")
+def post_presence_heartbeat(user: User = Depends(get_current_user)):
+    # ACTION_VIEW, not ACTION_VIEW_ANALYTICS: being counted as "present" in
+    # Recruitment shouldn't require permission to see the analytics
+    # dashboard — an interviewer using the product is still using it.
+    rs.require_permission(user, rs.ACTION_VIEW)
+    presence.record_recruitment_presence(user.id)
+    return {"success": True}
+
+
+@router.get("/active-now")
+def get_active_now(user: User = Depends(get_current_user)):
+    _require_analytics_access(user)
+    return presence.get_active_recruitment_user_count()

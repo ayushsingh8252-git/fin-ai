@@ -47,7 +47,7 @@ export default function ProductGate({ children }: { children: React.ReactNode })
         </div>
         <h1 className="text-lg font-semibold text-zinc-900 mb-1.5">Sign in to continue</h1>
         <p className="text-sm text-zinc-500 mb-7 leading-relaxed">
-          Use your Google account to access AgenticFlow AI.
+          Use your Google account to access Fin AI.
         </p>
 
         {notConfigured ? (

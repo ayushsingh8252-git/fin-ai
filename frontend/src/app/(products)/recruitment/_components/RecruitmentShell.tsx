@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToastProvider, useToast } from "@/components/ui/toast";
-import { errorMessage, getMe, seedDemoPipeline, type Me, type UserRole } from "@/lib/recruitmentApi";
+import { errorMessage, getMe, seedDemoPipeline, sendPresenceHeartbeat, type Me, type UserRole } from "@/lib/recruitmentApi";
 import { useAuth } from "@/contexts/AuthContext";
 import { ProductMenu } from "@/components/layout/ProductMenu";
 import { TryFreeBanner } from "@/components/TryFreeBanner";
@@ -40,6 +40,38 @@ export function useRecruitment(): RecruitmentContextValue {
 }
 
 type Loaded = { me: Me } | { error: string } | null;
+
+const HEARTBEAT_INTERVAL_MS = 30_000;
+
+/** Reports "this signed-in user has Recruitment open" roughly every 30s, so
+ * /recruitment/analytics can show "Active Users Now" (services/presence.py).
+ * Mounted here in the shell — not just on the analytics page — because
+ * presence should reflect anyone using the product (Positions, Inbox,
+ * Workflows...), not only people looking at the dashboard.
+ *
+ * Fires once immediately on enable rather than waiting out the first
+ * interval, pauses while the tab is hidden (a backgrounded tab shouldn't
+ * count as "active"), and fires once more right when the tab becomes
+ * visible again so a returning user doesn't wait out a stale window.
+ * Failures are swallowed: a missed heartbeat just means this user drops out
+ * of the live count a little early, never worth surfacing or retrying. */
+function useRecruitmentPresenceHeartbeat(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return;
+    const beat = () => {
+      if (document.hidden) return;
+      sendPresenceHeartbeat().catch(() => {});
+    };
+    beat();
+    const timer = window.setInterval(beat, HEARTBEAT_INTERVAL_MS);
+    const onVisibilityChange = () => beat();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [enabled]);
+}
 
 function NavLink({
   href,
@@ -133,6 +165,7 @@ function ShellContent({ children }: { children: React.ReactNode }) {
   const userRef = useRef<HTMLDivElement>(null);
   useDismiss(userRef, userOpen, () => setUserOpen(false));
   const { signOut } = useAuth();
+  useRecruitmentPresenceHeartbeat(Boolean(value));
 
   const tabs = [
     {

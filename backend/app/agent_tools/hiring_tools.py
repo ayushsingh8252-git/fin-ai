@@ -101,7 +101,11 @@ class HiringConnector(BaseMCPConnector):
         )
         self._add_tool(
             name="match_candidate_requirement",
-            description="Score how well a parsed candidate (from get_candidate_profile) fits an HR-written requirement brief.",
+            description=(
+                "Score how well a parsed candidate fits an HR-written requirement brief. Pass the whole "
+                "get_candidate_profile result as candidate=\"$stepN\" (no field suffix — the result itself "
+                "is the candidate)."
+            ),
             input_schema={
                 "type": "object",
                 "properties": {
@@ -129,12 +133,12 @@ class HiringConnector(BaseMCPConnector):
         self._add_tool(
             name="get_resume_actionable_summary",
             description=(
-                "Zero-LLM headline + actionable bullet points for an already-parsed candidate "
-                "(from get_candidate_profile) — flags missing contact info, weak ATS score, thin "
-                "skill coverage, and (if a requirement brief is given) a deterministic keyword "
-                "gap analysis. Pass `candidate` to reuse an already-parsed profile at no extra "
-                "LLM cost/latency; pass `file_path` instead only if you haven't parsed it yet "
-                "(costs one LLM call, same as get_candidate_profile)."
+                "Summarise a candidate's resume: an AI-written headline plus actionable points "
+                "(missing contact info, weak resume quality, thin skill coverage) and, if a "
+                "requirement brief is given, an AI fit check against that role. Use this ALONE "
+                "for 'summarise the resume' requests by passing the attached resume's `file_path`. "
+                "Only if an earlier step already ran get_candidate_profile, pass that whole result "
+                "as candidate=\"$stepN\" (no field suffix — the result itself is the candidate)."
             ),
             input_schema={
                 "type": "object",
@@ -235,38 +239,63 @@ class HiringConnector(BaseMCPConnector):
     def _get_candidate_profile(self, params: Dict[str, Any]) -> Dict[str, Any]:
         file_path = params.get("file_path")
         if not file_path:
-            raise MCPToolError("`file_path` is required", code="validation_error", status_code=400)
+            raise MCPToolError("Please attach the candidate's resume (PDF) and try again.", code="validation_error", status_code=400)
         file_path = _safe_resume_path(file_path)
         try:
             return parse_resume_pdf(params.get("filename") or os.path.basename(file_path), file_path)
-        except Exception as e:
-            raise MCPToolError(f"Resume parsing failed: {e}", code="business_logic_error", status_code=502) from None
+        except Exception:
+            raise MCPToolError(
+                "We couldn't read that resume. Please check it's a readable PDF and try again.",
+                code="business_logic_error", status_code=502,
+            ) from None
 
     def _match_candidate_requirement(self, params: Dict[str, Any]) -> Dict[str, Any]:
         candidate = params.get("candidate")
         requirement = params.get("requirement")
-        if not isinstance(candidate, dict) or not requirement:
-            raise MCPToolError("`candidate` (object) and `requirement` are required", code="validation_error", status_code=400)
+        if not isinstance(candidate, dict) or not candidate:
+            raise MCPToolError("Please attach the candidate's resume (PDF) and try again.", code="validation_error", status_code=400)
+        if not requirement:
+            raise MCPToolError("Please describe the role requirements to match against.", code="validation_error", status_code=400)
         return match_candidate_to_requirement(candidate, requirement, params.get("role_title", "the open role"))
 
     def _generate_candidate_assignment(self, params: Dict[str, Any]) -> Dict[str, Any]:
         requirement = params.get("requirement")
         if not requirement:
-            raise MCPToolError("`requirement` is required", code="validation_error", status_code=400)
+            raise MCPToolError("Please describe the role the assignment is for.", code="validation_error", status_code=400)
         return generate_assignment(requirement, params.get("role_title", "the open role"))
 
     def _get_resume_actionable_summary(self, params: Dict[str, Any]) -> Dict[str, Any]:
         candidate = params.get("candidate")
         file_path = params.get("file_path")
-        if not isinstance(candidate, dict):
-            if not file_path:
-                raise MCPToolError("Either `candidate` (preferred, zero LLM cost) or `file_path` is required", code="validation_error", status_code=400)
+        # A planner reference like "$step1.candidate" that didn't resolve
+        # arrives as a string; fall back to reading the resume itself.
+        if not isinstance(candidate, dict) or not candidate:
+            if not file_path or not isinstance(file_path, str) or file_path.startswith("$step"):
+                raise MCPToolError(
+                    "Please attach the candidate's resume (PDF) and try again.",
+                    code="validation_error", status_code=400,
+                )
             file_path = _safe_resume_path(file_path)
             try:
                 candidate = parse_resume_pdf(os.path.basename(file_path), file_path)
-            except Exception as e:
-                raise MCPToolError(f"Resume parsing failed: {e}", code="business_logic_error", status_code=502) from None
-        return generate_actionable_summary(candidate, params.get("requirement"))
+            except Exception:
+                raise MCPToolError(
+                    "We couldn't read that resume. Please check it's a readable PDF and try again.",
+                    code="business_logic_error", status_code=502,
+                ) from None
+
+        requirement = params.get("requirement")
+        summary = generate_actionable_summary(candidate, requirement)
+        if isinstance(requirement, str) and requirement.strip():
+            # The keyword overlap above is only a fallback; the AI fit check
+            # understands synonyms and seniority, so prefer it when a role is given.
+            match = match_candidate_to_requirement(candidate, requirement)
+            summary["requirement_gap"] = match
+            summary["actionable_points"] = [
+                p for p in summary["actionable_points"]
+                if not p.startswith(("Matches ", "Missing likely-required", "Deterministic fit"))
+            ] + [f"AI fit for this role: {match.get('recommendation')} ({match.get('match_score')}/100)."]
+        return summary
 
     def _run_candidate_screening(self, params: Dict[str, Any]) -> Dict[str, Any]:
         from .screening_tools import connector as screening_connector

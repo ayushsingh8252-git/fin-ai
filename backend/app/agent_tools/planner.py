@@ -48,6 +48,9 @@ chaining its inner tools.
 - If a later step needs an earlier step's output, set that param's value to the exact string \
 "$stepN.field" (1-indexed, N = the earlier step's position, "field" = a key in that step's result) \
 instead of guessing a literal value.
+- A "$stepN" reference with no field passes that step's whole result. When a tool wants a parsed \
+candidate object, pass the whole get_candidate_profile result as "$stepN" — never "$stepN.candidate".
+- When the user attached a resume, pass its file_path directly to any tool that accepts file_path.
 - If a tool's status is "not_configured", do not use it — explain in a step's params under a "_blocked" \
 key why, or omit that part of the plan entirely.
 - Never invent a phone number, email address, id, file path, date or time. Use only values the user \

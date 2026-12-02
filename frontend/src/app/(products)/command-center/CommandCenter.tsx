@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  AlertTriangle, Check, CircleSlash, FileText, Loader2, Paperclip, Play, RotateCcw, Send, ShieldCheck, X,
+  AlertTriangle, Calendar, Check, CircleSlash, ClipboardList, FileSearch, FileText, Loader2, Mail,
+  Paperclip, Phone, Play, RotateCcw, Search, Send, ShieldCheck, Sparkles, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
@@ -63,11 +64,63 @@ const OUTREACH = new Set([
 ]);
 const key = (s: { connector: string; tool: string }) => `${s.connector}.${s.tool}`;
 
-const EXAMPLES = [
-  "Summarise the attached resume and list the candidate's employers",
-  "Parse the attached resume and match it against: Backend engineer, 3+ years Python, FastAPI and AWS",
-  "Check whether the company Logicmotive looks like a legitimate employer",
-  "Draft a take-home assignment for a junior data analyst role",
+/** Starter templates for the compose box. Each one is a realistic HR task the
+ * planner can already turn into real tool calls — grouped by category so
+ * people can pick based on what they're trying to get done, not just skim a
+ * flat list of one-liners. Selecting one only fills the prompt; nothing runs
+ * until "Create plan" (and then, for anything outreach, explicit approval). */
+type Template = { icon: typeof FileSearch; title: string; description: string; prompt: string; category: string };
+
+const TEMPLATES: Template[] = [
+  {
+    icon: FileSearch,
+    title: "Summarize a resume",
+    category: "Screening",
+    description: "Pull a quick, structured read of an attached resume — employers, tenure and core skills.",
+    prompt: "Summarise the attached resume and list the candidate's employers",
+  },
+  {
+    icon: ClipboardList,
+    title: "Match a resume to a role",
+    category: "Screening",
+    description: "Score an attached resume against a specific job title and requirement list.",
+    prompt: "Parse the attached resume and match it against: Backend engineer, 3+ years Python, FastAPI and AWS",
+  },
+  {
+    icon: Sparkles,
+    title: "Draft a take-home assignment",
+    category: "Screening",
+    description: "Generate a role-appropriate take-home exercise to send to a shortlisted candidate.",
+    prompt: "Draft a take-home assignment for a junior data analyst role",
+  },
+  {
+    icon: Search,
+    title: "Verify an employer",
+    category: "Background checks",
+    description: "Run a quick legitimacy check on a company name that shows up on a resume or application.",
+    prompt: "Check whether the company Logicmotive looks like a legitimate employer",
+  },
+  {
+    icon: Mail,
+    title: "Send a status update",
+    category: "Outreach",
+    description: "Draft and send an email letting a candidate know where they stand — asks for approval before sending.",
+    prompt: "Email the candidate to let them know we're still reviewing their application and will follow up this week",
+  },
+  {
+    icon: Calendar,
+    title: "Schedule an interview",
+    category: "Outreach",
+    description: "Create a calendar invite with a Google Meet link for an upcoming interview slot.",
+    prompt: "Schedule a 30-minute interview for tomorrow at 3pm and send a Google Meet invite to the candidate",
+  },
+  {
+    icon: Phone,
+    title: "Place a screening call",
+    category: "Outreach",
+    description: "Kick off an automated telephonic screening call to confirm basics like notice period and salary.",
+    prompt: "Place a screening call to the candidate to confirm their notice period and salary expectations",
+  },
 ];
 
 async function call(path: string, init: RequestInit, timeoutMs: number) {
@@ -93,14 +146,24 @@ async function call(path: string, init: RequestInit, timeoutMs: number) {
   }
 }
 
+const GENERIC_ERROR = "Something went wrong with this step. Please try again in a moment.";
+
+/** Server messages are shown to recruiters, so anything that reads like an
+ * internal error (tool ids, exception text, status codes) becomes plain language. */
+function friendly(message: string): string {
+  const m = message.replace(/`/g, "").trim();
+  if (!m || /tool '[^']+' failed|Traceback|Exception|Error:|HTTP \d{3}|_error\b/.test(m)) return GENERIC_ERROR;
+  return m;
+}
+
 function detailText(body: Record<string, unknown>, status: number): string {
   const d = body?.detail;
-  if (typeof d === "string") return d;
-  if (d && typeof d === "object" && "message" in d) return String((d as { message: unknown }).message);
+  if (typeof d === "string") return friendly(d);
+  if (d && typeof d === "object" && "message" in d) return friendly(String((d as { message: unknown }).message));
   if (status === 401) return "Your session has expired — sign in again.";
   if (status === 403) return "Your role doesn't have access to this.";
   if (status === 429) return "Too many requests — wait a minute and try again.";
-  return status ? `Request failed (HTTP ${status}).` : "Request failed.";
+  return GENERIC_ERROR;
 }
 
 const STEP_REF = /^\$step(\d+)((?:\.[A-Za-z0-9_]+)*)$/;
@@ -125,7 +188,58 @@ function resolveParams(value: unknown, results: Record<number, Record<string, un
 
 const isUnresolved = (v: unknown) => v === undefined || v === null || (typeof v === "string" && (v.trim() === "" || STEP_REF.test(v.trim())));
 
-const pretty = (k: string) => k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+const pretty = (k: string) => LABELS[k] ?? k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+
+const LABELS: Record<string, string> = {
+  ats_score: "Resume quality score",
+  match_score: "Fit score",
+  matched_skills: "Matching skills",
+  missing_skills: "Missing skills",
+  headline_summary: "Summary",
+  actionable_points: "Key points",
+  requirement_gap: "Fit for this role",
+  candidate_name: "Candidate",
+  work_history: "Work history",
+  current_role: "Current role",
+  file_path: "Resume",
+  jd_text: "Job description",
+  call_id: "Call",
+};
+
+/** Plain-language names for each tool, shown instead of internal ids. */
+const STEP_TITLES: Record<string, string> = {
+  "hiring.get_candidate_profile": "Read the resume",
+  "hiring.match_candidate_requirement": "Check fit for the role",
+  "hiring.get_resume_actionable_summary": "Summarise the resume",
+  "hiring.generate_candidate_assignment": "Draft a take-home assignment",
+  "background_verification.verify_company_background": "Verify the employer",
+  "telephonic.place_screening_call": "Place a screening call",
+  "telephonic.get_call_status": "Check the call status",
+  "screening.run_screening_analysis": "Analyse the screening call",
+  "whatsapp.send_whatsapp_message": "Send a WhatsApp message",
+  "whatsapp.get_whatsapp_message_status": "Check WhatsApp delivery",
+  "gmail.send_email": "Send an email",
+  "google_calendar.create_meet": "Create a Google Meet",
+  "google_calendar.create_event": "Add a calendar event",
+  "google_calendar.check_availability": "Check calendar availability",
+  "rag.query_documents": "Search company documents",
+  "google_workspace_status.get_google_integration_status": "Check Google connection",
+};
+
+const GROUP_NAMES: Record<string, string> = {
+  hiring: "Resume & candidate review",
+  background_verification: "Employer checks",
+  telephonic: "Phone screening",
+  screening: "Screening analysis",
+  whatsapp: "WhatsApp",
+  gmail: "Email",
+  google_calendar: "Calendar",
+  rag: "Company documents",
+  google_workspace_status: "Google account",
+};
+
+/** Result fields that only matter to engineers (provenance flags, ids, raw text). */
+const HIDDEN_RESULT_KEY = /^(degraded|generated_from|resume_text|filename|trace_id|id|prompt|raw|model|provider|.*_defaulted|.*_is_real|.*_id)$/;
 
 // ── Page ────────────────────────────────────────────────────────────────
 
@@ -145,6 +259,7 @@ export default function CommandCenter() {
   const [planError, setPlanError] = useState<string | null>(null);
   const [plan, setPlan] = useState<PlanStep[] | null>(null);
   const [planPrompt, setPlanPrompt] = useState("");
+  const [planAttachment, setPlanAttachment] = useState<Attachment | null>(null);
   const [steps, setSteps] = useState<StepState[]>([]);
   const [running, setRunning] = useState(false);
   const resultsRef = useRef<Record<number, Record<string, unknown> | undefined>>({});
@@ -178,6 +293,10 @@ export default function CommandCenter() {
 
   const makePlan = async () => {
     if (!prompt.trim()) return;
+    if (!attachment && /\battached\b|\bthis resume\b/i.test(prompt)) {
+      setPlanError("Please attach the resume (PDF) first, then create the plan.");
+      return;
+    }
     setPlanning(true);
     setPlanError(null);
     setPlan(null);
@@ -193,15 +312,33 @@ export default function CommandCenter() {
     if (body.error) return setPlanError(String(body.error));
     const planSteps = (body.steps as PlanStep[]) || [];
     if (planSteps.length === 0) {
-      return setPlanError("The planner couldn't map this request to any of the available HR tools. Try rephrasing, or check the tool list on the right.");
+      return setPlanError("We couldn't work out how to do that yet. Try describing the task differently, or pick one of the templates below.");
     }
     setPlan(planSteps);
     setPlanPrompt(prompt);
+    setPlanAttachment(attachment);
     setSteps(planSteps.map((s) => ({ status: "pending", params: s.params || {} })));
   };
 
   const patchStep = (i: number, patch: Partial<StepState>) =>
     setSteps((prev) => prev.map((s, idx) => (idx === i ? { ...s, ...patch } : s)));
+
+  const prepareParams = (step: PlanStep): Record<string, unknown> => {
+    const params = resolveParams(step.params || {}, resultsRef.current) as Record<string, unknown>;
+    // "$step1.candidate" when step 1's result *is* the candidate: use the whole result.
+    const cand = params.candidate;
+    if (typeof cand === "string") {
+      const m = cand.trim().match(STEP_REF);
+      const whole = m ? resultsRef.current[Number(m[1])] : undefined;
+      if (whole) params.candidate = whole;
+    }
+    const props = toolIndex.get(key(step))?.input_schema?.properties ?? {};
+    if (planAttachment && "file_path" in props && isUnresolved(params.file_path) && isUnresolved(params.candidate)) {
+      params.file_path = planAttachment.file_path;
+      if ("filename" in props && isUnresolved(params.filename)) params.filename = planAttachment.filename;
+    }
+    return params;
+  };
 
   /** Runs steps from `start` until one needs approval, fails, or all finish. */
   const runFrom = async (start: number, approvedParams?: Record<string, unknown>) => {
@@ -209,9 +346,7 @@ export default function CommandCenter() {
     setRunning(true);
     for (let i = start; i < plan.length; i++) {
       const step = plan[i];
-      const params = i === start && approvedParams
-        ? approvedParams
-        : (resolveParams(step.params || {}, resultsRef.current) as Record<string, unknown>);
+      const params = i === start && approvedParams ? approvedParams : prepareParams(step);
 
       if (OUTREACH.has(key(step)) && !(i === start && approvedParams)) {
         patchStep(i, { status: "awaiting_approval", params });
@@ -279,7 +414,7 @@ export default function CommandCenter() {
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           {/* ── Compose ── */}
-          <Panel title="What do you need done?" description="The AI planner turns this into steps using real HR tools. You review the plan before anything runs.">
+          <Panel title="What do you need done?" description="Describe the task in your own words. AI prepares the steps, and you review them before anything happens.">
             <div className="space-y-3">
               <textarea
                 value={prompt}
@@ -290,7 +425,7 @@ export default function CommandCenter() {
                 rows={4}
                 maxLength={4000}
                 disabled={planning || running}
-                placeholder="e.g. Parse the attached resume and match it against a backend engineer role that needs Python and AWS"
+                placeholder="e.g. Check how well the attached resume fits a backend engineer role that needs Python and AWS"
                 aria-label="Describe the task"
                 className={cn(inputCls, "h-auto py-2.5 leading-relaxed")}
               />
@@ -331,30 +466,14 @@ export default function CommandCenter() {
 
               {uploadError && <ErrorBanner message={uploadError} />}
 
-              {!plan && !planning && (
-                <div>
-                  <p className={labelCls}>Examples</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {EXAMPLES.map((ex) => (
-                      <button
-                        key={ex}
-                        type="button"
-                        onClick={() => setPrompt(ex)}
-                        className="rounded-md border border-zinc-200 px-2.5 py-1 text-left text-xs text-zinc-600 hover:bg-zinc-50 cursor-pointer"
-                      >
-                        {ex}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+              {!plan && !planning && <TemplatePicker onPick={setPrompt} />}
             </div>
           </Panel>
 
           {planning && (
             <Panel>
               <p className="flex items-center gap-2 text-[13px] text-zinc-600">
-                <Loader2 className="h-4 w-4 animate-spin text-zinc-400" /> The planner is choosing tools for this request. This usually takes 5–20 seconds.
+                <Loader2 className="h-4 w-4 animate-spin text-zinc-400" /> Preparing the steps for this task. This usually takes 5–20 seconds.
               </p>
             </Panel>
           )}
@@ -382,7 +501,7 @@ export default function CommandCenter() {
               {blocked && (
                 <p className="mb-3 flex items-start gap-2 text-[13px] text-zinc-700">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-                  This plan uses a tool that isn&apos;t available or configured, so it can&apos;t run. Rephrase the request.
+                  One of these steps isn&apos;t set up yet, so the plan can&apos;t run. Try describing the task differently.
                 </p>
               )}
               <ol className="space-y-3">
@@ -410,7 +529,7 @@ export default function CommandCenter() {
 
         {/* ── Tools ── */}
         <div className="space-y-5">
-          <Panel title="Available tools" description="What the planner can use, with live configuration status.">
+          <Panel title="What AI can do here" description="The actions available for your tasks, and whether each is ready.">
             {toolsError ? (
               <ErrorBanner message={toolsError} />
             ) : !tools ? (
@@ -425,7 +544,7 @@ export default function CommandCenter() {
             <ul className="space-y-2 text-[13px] text-zinc-600">
               <li className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" /> Messages, calls and calendar invites never run without your approval.</li>
               <li className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" /> Failed steps are never retried automatically, so nothing is sent twice.</li>
-              <li className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" /> Attached resumes are only readable by this tool.</li>
+              <li className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" /> Attached resumes are kept private to this workspace.</li>
             </ul>
           </Panel>
         </div>
@@ -442,7 +561,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">HR Command Center</h1>
             <p className="mt-1 text-sm text-zinc-500">
-              Describe an HR task in plain language. AI plans it with real tools; you approve anything that contacts a candidate.
+              Describe an HR task in plain language. AI prepares the steps; you approve anything that contacts a candidate.
             </p>
           </div>
           <Link href="/recruitment" className={cn(btnSecondary, "inline-flex items-center")}>
@@ -486,14 +605,11 @@ function StepCard({
         <div className="min-w-0">
           <p className="text-[13px] font-medium text-zinc-900">
             <span className="mr-2 text-zinc-400 tabular-nums">{index + 1}.</span>
-            {tool?.description?.split(/[.—]/)[0] || pretty(step.tool)}
+            {STEP_TITLES[key(step)] || tool?.description?.split(/[.—]/)[0] || pretty(step.tool)}
           </p>
-          <p className="mt-0.5 font-mono text-[11px] text-zinc-400">
-            {step.connector}.{step.tool}
-            {outreach && <span className="ml-2 font-sans text-zinc-500">· contacts a person — asks for approval</span>}
-          </p>
-          {step.invalid && <p className="mt-1 text-xs text-rose-600">Not a tool this workspace provides.</p>}
-          {tool?.status === "not_configured" && <p className="mt-1 text-xs text-amber-700">This tool isn&apos;t configured on the server.</p>}
+          {outreach && <p className="mt-0.5 text-xs text-zinc-500">Contacts a person — you&apos;ll be asked to approve first</p>}
+          {step.invalid && <p className="mt-1 text-xs text-rose-600">This action isn&apos;t available in your workspace.</p>}
+          {tool?.status === "not_configured" && <p className="mt-1 text-xs text-amber-700">This action isn&apos;t set up yet — ask your admin to connect it.</p>}
         </div>
         <div className="flex items-center gap-3">
           {typeof state?.durationMs === "number" && <span className="text-xs tabular-nums text-zinc-400">{(state.durationMs / 1000).toFixed(1)}s</span>}
@@ -510,9 +626,9 @@ function StepCard({
       ) : (
         Object.keys(params).length > 0 && st !== "done" && (
           <dl className="border-t border-zinc-100 px-4 py-2">
-            {Object.entries(params).filter(([k]) => !k.startsWith("_")).map(([k, v]) => (
+            {Object.entries(params).filter(([k]) => !k.startsWith("_") && k !== "filename").map(([k, v]) => (
               <InfoRow key={k} label={pretty(k)}>
-                <ParamValue value={v} />
+                <ParamValue name={k} value={v} />
               </InfoRow>
             ))}
           </dl>
@@ -537,15 +653,20 @@ function StepCard({
   );
 }
 
-function ParamValue({ value }: { value: unknown }) {
+function ParamValue({ name, value }: { name: string; value: unknown }) {
   if (typeof value === "string" && STEP_REF.test(value.trim())) {
     const m = value.trim().match(STEP_REF)!;
-    return <span className="text-zinc-500">from step {m[1]}{m[2] ? ` (${m[2].slice(1)})` : ""}</span>;
+    return <span className="text-zinc-500">From step {m[1]}</span>;
   }
   if (value === "" || value === null || value === undefined) return <span className="text-amber-700">Missing</span>;
+  if (name === "file_path" && typeof value === "string") {
+    // Uploaded files are stored as "<dir>/<random id>_<original name>".
+    return <span>{value.split("/").pop()?.replace(/^[0-9a-f]{32}_/, "")}</span>;
+  }
   if (typeof value === "string") return <span className="whitespace-pre-wrap break-words">{value.length > 300 ? value.slice(0, 300) + "…" : value}</span>;
   if (Array.isArray(value) && value.every((v) => typeof v !== "object")) return <span>{value.join(", ")}</span>;
-  return <span className="font-mono text-xs">{JSON.stringify(value).slice(0, 300)}</span>;
+  if (value && typeof value === "object" && "name" in value) return <span>Profile of {String((value as { name: unknown }).name)}</span>;
+  return <span className="text-zinc-500">Details from an earlier step</span>;
 }
 
 function ApprovalForm({
@@ -607,43 +728,35 @@ function ApprovalForm({
 // ── Results: rendered straight from the response body ─────────────────
 
 function ResultView({ result }: { result: Record<string, unknown> }) {
-  const [raw, setRaw] = useState(false);
-  const entries = Object.entries(result).filter(([k, v]) => v !== null && v !== undefined && v !== "" && k !== "resume_text");
-  const placeholder = entries.filter(([k, v]) => k.endsWith("_is_real") && (v === false || v === "false")).map(([k]) => k.replace(/_is_real$/, ""));
+  const placeholder = Object.entries(result)
+    .filter(([k, v]) => k.endsWith("_is_real") && (v === false || v === "false"))
+    .map(([k]) => k.replace(/_is_real$/, ""));
+  const entries = Object.entries(result).filter(
+    ([k, v]) => v !== null && v !== undefined && v !== "" && !HIDDEN_RESULT_KEY.test(k) && !placeholder.some((p) => k.startsWith(p)),
+  );
 
   return (
     <div className="space-y-2">
       {result.degraded === true && (
         <p className="flex items-start gap-2 text-xs text-zinc-700">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
-          The AI provider was unavailable, so this used a basic non-AI fallback. Treat the values below as approximate.
+          AI was busy, so this is a quick estimate. Run it again in a minute for a full AI result.
         </p>
       )}
       {placeholder.length > 0 && (
         <p className="flex items-start gap-2 text-xs text-zinc-700">
           <CircleSlash className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-400" />
-          Placeholder, not a real score: {placeholder.map(pretty).join(", ")}.
+          Not available yet: {placeholder.map(pretty).join(", ")}.
         </p>
       )}
       <dl className="divide-y divide-zinc-100">
-        {entries
-          .filter(([k]) => k !== "degraded" && !k.endsWith("_is_real") && !(placeholder.some((p) => k.startsWith(p))))
-          .slice(0, 16)
-          .map(([k, v]) => (
-            <div key={k} className="grid grid-cols-[140px_1fr] gap-3 py-1.5 text-[13px]">
-              <dt className="text-zinc-500">{pretty(k)}</dt>
-              <dd className="min-w-0 text-zinc-900"><ValueView value={v} /></dd>
-            </div>
-          ))}
+        {entries.slice(0, 16).map(([k, v]) => (
+          <div key={k} className="grid grid-cols-[140px_1fr] gap-3 py-1.5 text-[13px]">
+            <dt className="text-zinc-500">{pretty(k)}</dt>
+            <dd className="min-w-0 text-zinc-900"><ValueView value={v} /></dd>
+          </div>
+        ))}
       </dl>
-      <button type="button" onClick={() => setRaw((r) => !r)} className="text-xs font-medium text-blue-600 hover:underline cursor-pointer">
-        {raw ? "Hide" : "Show"} raw response
-      </button>
-      {raw && (
-        <pre className="max-h-72 overflow-auto rounded-md border border-zinc-200 bg-zinc-50 p-3 text-[11px] leading-relaxed text-zinc-700">
-          {JSON.stringify(result, null, 2)}
-        </pre>
-      )}
     </div>
   );
 }
@@ -665,7 +778,7 @@ function ValueView({ value }: { value: unknown }) {
         {value.slice(0, 8).map((v, i) => (
           <li key={i} className="text-xs text-zinc-700">
             {v && typeof v === "object"
-              ? Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== null && x !== "" && typeof x !== "object").map(([k, x]) => `${pretty(k)}: ${x}`).join(" · ")
+              ? Object.entries(v as Record<string, unknown>).filter(([k, x]) => !HIDDEN_RESULT_KEY.test(k) && x !== null && x !== "" && typeof x !== "object").map(([k, x]) => `${pretty(k)}: ${x}`).join(" · ")
               : String(v)}
           </li>
         ))}
@@ -674,7 +787,7 @@ function ValueView({ value }: { value: unknown }) {
     );
   }
   if (value && typeof value === "object") {
-    const flat = Object.entries(value as Record<string, unknown>).filter(([, x]) => x !== null && x !== "" && typeof x !== "object");
+    const flat = Object.entries(value as Record<string, unknown>).filter(([k, x]) => !HIDDEN_RESULT_KEY.test(k) && x !== null && x !== "" && typeof x !== "object");
     return <span className="text-xs text-zinc-700">{flat.map(([k, x]) => `${pretty(k)}: ${x}`).join(" · ") || "—"}</span>;
   }
   return <span>{String(value)}</span>;
@@ -683,7 +796,7 @@ function ValueView({ value }: { value: unknown }) {
 function ToolList({ tools }: { tools: ToolInfo[] }) {
   const groups = new Map<string, ToolInfo[]>();
   for (const t of tools) {
-    const g = t.connector_display_name || t.connector;
+    const g = GROUP_NAMES[t.connector] || t.connector_display_name || t.connector;
     groups.set(g, [...(groups.get(g) || []), t]);
   }
   return (
@@ -694,14 +807,53 @@ function ToolList({ tools }: { tools: ToolInfo[] }) {
           <li key={group} className="flex items-start justify-between gap-3 py-2">
             <div className="min-w-0">
               <p className="text-[13px] font-medium text-zinc-900">{group}</p>
-              <p className="truncate text-xs text-zinc-500">{list.map((t) => pretty(t.tool)).join(", ")}</p>
+              <p className="text-xs text-zinc-500">{list.map((t) => STEP_TITLES[key(t)] || pretty(t.tool)).join(" · ")}</p>
             </div>
             <StatusDot tone={configured ? "success" : "warning"} className="shrink-0 text-xs">
-              {configured ? "Configured" : "Not configured"}
+              {configured ? "Ready" : "Not set up"}
             </StatusDot>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+// ── Templates ───────────────────────────────────────────────────────────
+
+function TemplatePicker({ onPick }: { onPick: (prompt: string) => void }) {
+  const categories = useMemo(() => {
+    const map = new Map<string, Template[]>();
+    for (const t of TEMPLATES) map.set(t.category, [...(map.get(t.category) || []), t]);
+    return Array.from(map.entries());
+  }, []);
+
+  return (
+    <div>
+      <p className={labelCls}>Templates — pick a task to start from</p>
+      <div className="space-y-4">
+        {categories.map(([category, items]) => (
+          <div key={category}>
+            <p className="mb-1.5 text-[11px] font-medium tracking-wide text-zinc-400 uppercase">{category}</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {items.map((t) => (
+                <button
+                  key={t.title}
+                  type="button"
+                  onClick={() => onPick(t.prompt)}
+                  className="group flex items-start gap-2.5 rounded-md border border-zinc-200 bg-white px-3 py-2.5 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/50 cursor-pointer"
+                >
+                  <t.icon className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400 group-hover:text-blue-600" />
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-medium text-zinc-900">{t.title}</span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-zinc-500">{t.description}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

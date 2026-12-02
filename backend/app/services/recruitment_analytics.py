@@ -442,8 +442,12 @@ def recent_activity(db: Session, limit: int = 50) -> List[Dict[str, Any]]:
     out = []
     for activity, user in rows:
         payload = activity.payload or {}
-        if activity.actor_type == ACTOR_HR:
-            actor_label = (user.name or user.email) if user else "HR"
+        # AI/system rows carry the signed-in person who triggered them when
+        # known, so the audit trail always names a real account.
+        if user:
+            actor_label = user.name or user.email
+        elif activity.actor_type == ACTOR_HR:
+            actor_label = "HR"
         elif activity.actor_type == "ai":
             actor_label = "AI Agent"
         else:
@@ -452,6 +456,8 @@ def recent_activity(db: Session, limit: int = 50) -> List[Dict[str, Any]]:
             "id": activity.id,
             "time": activity.created_at.isoformat() if activity.created_at else None,
             "user": actor_label,
+            "user_email": user.email if user else None,
+            "actor_type": activity.actor_type,
             "activity": activity.summary,
             "workflow": activity.event_type,
             "status": payload.get("status"),

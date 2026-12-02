@@ -14,8 +14,11 @@ RUN node scripts/copy-mediapipe-wasm.js
 # Docker-internal service name like http://backend:8000.
 ARG NEXT_PUBLIC_API_URL=http://localhost:8000
 ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID=""
+# "false" turns the Google sign-in gate off (local testing only).
+ARG NEXT_PUBLIC_AUTH_GATE_ENABLED=true
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 ENV NEXT_PUBLIC_GOOGLE_CLIENT_ID=${NEXT_PUBLIC_GOOGLE_CLIENT_ID}
+ENV NEXT_PUBLIC_AUTH_GATE_ENABLED=${NEXT_PUBLIC_AUTH_GATE_ENABLED}
 
 RUN npm run build
 

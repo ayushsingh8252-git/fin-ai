@@ -25,7 +25,10 @@ export const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
 // api/deps.py::get_current_user), so this must stay on in any deployed
 // environment — off here while the backend enforces auth would just mean a
 // signed-out visitor sees raw 401s instead of the sign-in prompt.
-export const AUTH_GATE_ENABLED = true;
+// On unless NEXT_PUBLIC_AUTH_GATE_ENABLED=false (local testing only; pair it
+// with ENVIRONMENT=development on the backend, which enables its dev-user
+// bypass in api/deps.py). Baked in at build time like every NEXT_PUBLIC_ var.
+export const AUTH_GATE_ENABLED = process.env.NEXT_PUBLIC_AUTH_GATE_ENABLED !== "false";
 
 const GSI_SCRIPT_SRC = "https://accounts.google.com/gsi/client";
 

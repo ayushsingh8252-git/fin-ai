@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   Users, Zap, CheckCircle2, Clock, RefreshCw as ReturningIcon, Video,
   FileText, Gauge, DollarSign, AlertTriangle, Loader2, ShieldOff,
+  Activity, UserPlus,
 } from "lucide-react";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,10 +15,10 @@ import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
 } from "@/components/ui/table";
 import {
-  getAnalyticsOverview, getAnalyticsTrends, getAnalyticsBreakdown, getRecentActivity,
+  getAnalyticsOverview, getAnalyticsTrends, getAnalyticsBreakdown, getRecentActivity, getActiveUsersNow,
   errorMessage,
   type AnalyticsOverview, type AnalyticsTrends, type AnalyticsBreakdown, type RecentActivityItem,
-  type AnalyticsDays,
+  type AnalyticsDays, type ActiveUsersNow,
 } from "@/lib/recruitmentApi";
 import { useRecruitment } from "../_components/RecruitmentShell";
 import { KpiTile, formatPct, formatSignedPct, formatSeconds, formatUsd, formatCount } from "./_kpi";
@@ -56,6 +57,11 @@ export default function RecruitmentAnalyticsPage() {
       cancelled = true;
     };
   }, [days, allowed]);
+
+  // Independent of the range-scoped load above and of useLiveActivity's own
+  // poll — presence is its own metric with its own lifecycle, and a failure
+  // here (or Redis being down) must never affect the rest of this page.
+  const activeNow = useActiveUsersNow(allowed);
 
   if (!allowed) {
     return (
@@ -105,18 +111,55 @@ export default function RecruitmentAnalyticsPage() {
       {loaded && "error" in loaded && <ErrorBanner message={loaded.error} />}
 
       {loaded && "overview" in loaded && (
-        <AnalyticsBody data={loaded} />
+        <AnalyticsBody data={loaded} activeNow={activeNow} />
       )}
     </div>
   );
 }
 
+const ACTIVE_NOW_POLL_MS = 12_000;
+
+/** Polls GET /analytics/active-now (services/presence.py) on its own
+ * interval, deliberately separate from useLiveActivity below and from the
+ * days-scoped Promise.all load above — this metric has nothing to do with
+ * the selected date range. `null` means "haven't heard back yet" (render as
+ * loading); `{ has_data: false }` means Redis is unreachable (render as
+ * unavailable); either way, never fall back to a fabricated 0. */
+function useActiveUsersNow(allowed: boolean): ActiveUsersNow | null {
+  const [state, setState] = useState<ActiveUsersNow | null>(null);
+  useEffect(() => {
+    if (!allowed) return;
+    let cancelled = false;
+    const poll = () => {
+      getActiveUsersNow()
+        .then((res) => {
+          if (!cancelled) setState(res);
+        })
+        .catch(() => {
+          if (!cancelled) setState({ has_data: false, active_users: null, window_seconds: 90 });
+        });
+    };
+    poll();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) poll();
+    }, ACTIVE_NOW_POLL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [allowed]);
+  return state;
+}
+
 function AnalyticsBody({
   data,
+  activeNow,
 }: {
   data: { overview: AnalyticsOverview; trends: AnalyticsTrends; breakdown: AnalyticsBreakdown; activity: RecentActivityItem[] };
+  activeNow: ActiveUsersNow | null;
 }) {
-  const { overview, trends, activity } = data;
+  const { overview, trends } = data;
+  const activity = useLiveActivity(data.activity);
   const mau = overview.monthly_active_users;
   const returning = overview.returning_users;
   const executions = overview.ai_executions;
@@ -126,8 +169,36 @@ function AnalyticsBody({
   const cost = overview.ai_cost;
   const timeSaved = overview.time_saved;
 
+  const activeNowUnavailable =
+    activeNow === null ? "Loading…" : activeNow.has_data ? undefined : "Data unavailable";
+
   return (
     <div className="space-y-8">
+      {/* ─── Row 0: who's actually on the product right now ─── */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <KpiTile
+          label="Registered Users"
+          icon={UserPlus}
+          value={formatCount(overview.registered_users)}
+          subtext="Total accounts provisioned for Recruitment"
+        />
+        <KpiTile
+          label="Active Users Now"
+          icon={Activity}
+          value={activeNow?.has_data ? formatCount(activeNow.active_users ?? 0) : ""}
+          unavailable={activeNowUnavailable}
+          badge={activeNow?.has_data ? "Live" : undefined}
+          badgeTone="emerald"
+          subtext={
+            activeNow?.has_data
+              ? `Heartbeat within the last ${activeNow.window_seconds}s`
+              : activeNow === null
+              ? undefined
+              : "Presence tracking is temporarily unavailable"
+          }
+        />
+      </div>
+
       {/* ─── Row 1: primary KPIs ─── */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiTile
@@ -205,10 +276,10 @@ function AnalyticsBody({
             cost.has_data
               ? `${formatUsd(cost.total_cost_usd)} total across ${formatCount(cost.executions_with_cost)} executions`
               : cost.reason === "unpriced"
-              ? "No LLM rate card configured (LLM_COST_RATES_JSON)"
+              ? "AI pricing isn't set up yet"
               : cost.reason === "no_executions"
               ? "No resumes processed in this period"
-              : "Cost instrumentation is live going forward — no attributed cost yet"
+              : "No AI cost recorded for this period yet"
           }
         />
         <KpiTile
@@ -249,7 +320,12 @@ function AnalyticsBody({
 
       {/* ─── Recent activity ─── */}
       <div>
-        <h2 className="mb-3 text-sm font-bold text-zinc-900">Recent Activity</h2>
+        <div className="mb-3 flex items-center gap-2">
+          <h2 className="text-sm font-bold text-zinc-900">Recent Activity</h2>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" /> Live
+          </span>
+        </div>
         {activity.length === 0 ? (
           <EmptyState title="No recent activity" description="Real recruitment activity will show up here as it happens." />
         ) : (
@@ -270,9 +346,13 @@ function AnalyticsBody({
                     <TableCell className="whitespace-nowrap text-xs text-zinc-500">
                       {item.time ? new Date(item.time).toLocaleString() : "—"}
                     </TableCell>
-                    <TableCell className="text-xs font-semibold text-zinc-700">{item.user}</TableCell>
+                    <TableCell className="text-xs">
+                      <div className="font-semibold text-zinc-700">{item.user_email || item.user}</div>
+                      {item.user_email && item.user !== item.user_email && <div className="text-zinc-500">{item.user}</div>}
+                      {item.actor_type === "ai" && <div className="text-[11px] text-blue-600">{item.user_email ? "Run by AI for this user" : "Run by AI"}</div>}
+                    </TableCell>
                     <TableCell className="text-xs text-zinc-600">{item.activity}</TableCell>
-                    <TableCell className="text-xs font-mono text-zinc-500">{item.workflow}</TableCell>
+                    <TableCell className="text-xs text-zinc-500">{workflowLabel(item.workflow)}</TableCell>
                     <TableCell>
                       {item.status ? (
                         <StatusPill tone={statusTone(item.status)}>{item.status}</StatusPill>
@@ -289,6 +369,26 @@ function AnalyticsBody({
       </div>
     </div>
   );
+}
+
+const ACTIVITY_REFRESH_MS = 10_000;
+
+/** Keeps the activity table current without reloading the whole dashboard. */
+function useLiveActivity(initial: RecentActivityItem[]) {
+  const [items, setItems] = useState(initial);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      getRecentActivity(50).then((res) => setItems(res.items)).catch(() => {});
+    }, ACTIVITY_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, []);
+  return items;
+}
+
+function workflowLabel(eventType: string): string {
+  const name = eventType.replace(/^candidate./, "").replace(/[._]/g, " ").trim();
+  return name ? name.charAt(0).toUpperCase() + name.slice(1) : "—";
 }
 
 function ChartCard({ title, children }: { title: string; children: React.ReactNode }) {

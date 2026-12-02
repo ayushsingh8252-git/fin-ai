@@ -4,7 +4,7 @@ from ..config import settings
 from .parsing import text_to_blocks
 from .resilience import call_with_resilience, CircuitOpenError
 
-USER_AGENT = "Mozilla/5.0 (compatible; AgenticFlowBot/1.0; +policy-engine)"
+USER_AGENT = "Mozilla/5.0 (compatible; FinAIBot/1.0; +policy-engine)"
 MIN_BLOCK_CHARS = 400
 TAVILY_SEARCH_URL = "https://api.tavily.com/search"
 

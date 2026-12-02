@@ -132,7 +132,7 @@ class BackgroundVerificationConnector(BaseMCPConnector):
         )
 
     def _verify_company_background(self, params: Dict[str, Any]) -> Dict[str, Any]:
-        company_name = (params.get("company_name") or params.get("company") or params.get("query") or "AgenticFlow AI").strip()
+        company_name = (params.get("company_name") or params.get("company") or params.get("query") or "Fin AI").strip()
         location = (params.get("location") or "Global").strip()
 
         # Each of these three already gets real retries + a circuit breaker

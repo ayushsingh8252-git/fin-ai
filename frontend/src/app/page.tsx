@@ -140,7 +140,7 @@ export default function LandingPage() {
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center group">
             <span className="font-extrabold text-[20px] tracking-tight text-zinc-900 font-sans">
-              AgenticFlow AI
+              Fin AI
             </span>
           </Link>
 
@@ -316,7 +316,7 @@ export default function LandingPage() {
           <SectionHeader
             badge="Agent Orchestrator"
             title="Every Agent, Mapped to What It Actually Does"
-            subtitle="From foundational retrieval engines to outcome-facing automation — the full roster powering AgenticFlow AI."
+            subtitle="From foundational retrieval engines to outcome-facing automation — the full roster powering Fin AI."
           />
         </div>
         <div className="max-w-[1360px] mx-auto px-6 mt-16">
@@ -372,13 +372,13 @@ function SiteFooter() {
 
       <div className="relative select-none text-center pointer-events-none" aria-hidden>
         <div className="landing-footer-word font-serif leading-[0.86] tracking-[-0.02em] text-[clamp(5rem,19vw,17rem)] mt-10 pb-[0.12em]">
-          AgenticFlow
+          Fin AI
         </div>
       </div>
 
       <div className="relative max-w-6xl mx-auto px-6 pb-8 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-white/10">
         <p className="text-[11px] text-[#9a90b8] font-mono uppercase tracking-[0.15em]">
-          © {new Date().getFullYear()} AgenticFlow AI
+          © {new Date().getFullYear()} Fin AI
         </p>
         <button
           onClick={() => reopenCookieConsent()}

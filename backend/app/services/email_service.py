@@ -56,7 +56,7 @@ def send_invite_email(to_email: str, role_title: str, interview_link: str, when:
         "- Use a quiet room with a working camera and microphone.\n"
         "- Have your resume ready (PDF only).\n"
         "- The interviewer asks about six questions; it usually takes 10-15 minutes.\n\n"
-        "Good luck!\nAgenticFlow"
+        "Good luck!\nFin AI"
     )
     ok, _ = _send_email(to_email, subject, body)
     return ok
@@ -85,6 +85,6 @@ def send_assignment_email(
         f"Requirements:\n{req_lines}\n\n"
         f"Submission: {submission}\n\n"
         "Please reply to this email once you've submitted, or if you have any questions.\n\n"
-        "Best,\nAgenticFlow Hiring Team"
+        "Best,\nFin AI Hiring Team"
     )
     return _send_email(to_email, subject, body)

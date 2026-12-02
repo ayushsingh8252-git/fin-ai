@@ -144,6 +144,7 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
         NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
+        NEXT_PUBLIC_AUTH_GATE_ENABLED: ${NEXT_PUBLIC_AUTH_GATE_ENABLED:-true}
     restart: unless-stopped
     ports:
       - "${FRONTEND_PORT:-3000}:3000"

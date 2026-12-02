@@ -924,6 +924,8 @@ export interface RecentActivityItem {
   id: string;
   time: string | null;
   user: string;
+  user_email: string | null;
+  actor_type: "hr" | "ai" | "system" | string;
   activity: string;
   workflow: string;
   status: string | null;
@@ -940,5 +942,24 @@ export const getAnalyticsBreakdown = (days: AnalyticsDays = 30) =>
 
 export const getRecentActivity = (limit = 50) =>
   request<{ items: RecentActivityItem[] }>(`/analytics/activity${qs({ limit })}`);
+
+/** "Active Users Now" — TTL/heartbeat presence (services/presence.py), not a
+ * persistent connection or a claim about a real WebSocket "online" status.
+ * `active_users` is null and `has_data` is false when Redis is unreachable;
+ * render that as "unavailable", never as a fabricated 0. */
+export interface ActiveUsersNow {
+  has_data: boolean;
+  active_users: number | null;
+  window_seconds: number;
+}
+
+export const getActiveUsersNow = () =>
+  request<ActiveUsersNow>(`/analytics/active-now`);
+
+/** Tells the backend this signed-in user currently has Recruitment open.
+ * Fire-and-forget from the caller's perspective — see
+ * RecruitmentShell.tsx's heartbeat interval. */
+export const sendPresenceHeartbeat = () =>
+  request<{ success: boolean }>(`/analytics/presence/heartbeat`, { method: "POST" });
 
 

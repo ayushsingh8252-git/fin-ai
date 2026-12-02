@@ -33,7 +33,7 @@ export function ProductNav() {
         <div className="flex min-w-0 items-center gap-4">
           <Link href="/" className="flex shrink-0 items-center gap-2">
             <BrandMark variant="dark" />
-            <span className="hidden text-[15px] font-semibold tracking-tight text-zinc-900 sm:inline">AgenticFlow AI</span>
+            <span className="hidden text-[15px] font-semibold tracking-tight text-zinc-900 sm:inline">Fin AI</span>
           </Link>
           <nav aria-label="Primary" className="flex items-center gap-1">
             {PRIMARY.map(({ href, label, icon: Icon }) => {

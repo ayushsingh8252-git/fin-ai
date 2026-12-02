@@ -805,7 +805,7 @@ def trigger_fraud_scan(
 
         rs.record_activity(
             db, candidate_id=cand.id, application_id=app.id, job_id=app.job_id,
-            event_type="candidate.fraud_scanned", actor_type=rs.ACTOR_AI,
+            event_type="candidate.fraud_scanned", actor_type=rs.ACTOR_AI, actor_user_id=user.id,
             summary=f"Fraud scan completed — status: {scan.status}",
             payload={"fraud_scan_id": scan_id, "status": scan.status},
             dedupe_key=f"fraud_scan:{scan_id}",
@@ -880,7 +880,7 @@ def extract_employment_history(
     _refresh_parsed_profile(db, cand)
     rs.record_activity(
         db, candidate_id=cand.id, application_id=app.id, job_id=app.job_id,
-        event_type="candidate.profile_extracted", actor_type=rs.ACTOR_AI,
+        event_type="candidate.profile_extracted", actor_type=rs.ACTOR_AI, actor_user_id=user.id,
         summary=f"Employment history extracted from resume — {len(cand.work_history or [])} employer(s) found",
         payload={"employers": [w["company"] for w in cand.work_history or []]},
     )
@@ -1001,6 +1001,7 @@ def background_verify(
         job_id=app.job_id,
         event_type="candidate.bgv_verified",
         actor_type=rs.ACTOR_AI,
+        actor_user_id=user.id,
         summary=f"Background verification run for '{company_name}' — legitimacy: {verdict} ({score}/100)",
         payload={"company": company_name, "verdict": verdict, "score": score,
                  "hr_contacts_found": len(hr_contacts), "from_resume": bool(entry.get("company"))},
@@ -1795,7 +1796,7 @@ def trigger_telephonic_call(
 
     rs.record_activity(
         db, candidate_id=cand.id, application_id=app.id, job_id=app.job_id,
-        event_type="candidate.telephonic_called", actor_type=rs.ACTOR_AI,
+        event_type="candidate.telephonic_called", actor_type=rs.ACTOR_AI, actor_user_id=user.id,
         summary=f"AI Telephonic call {status} for {cand.name or 'Candidate'} ({role_title})",
         payload={"call_id": call_id, "status": status, "communication_score": comm_score, "relevance_score": rel_score},
         dedupe_key=f"tel_call:{call_id}",
