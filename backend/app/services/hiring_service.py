@@ -268,18 +268,60 @@ def extract_resume_fields(filename: str, text: str, trace_id: str | None = None)
     return result
 
 
-def parse_resume_pdf(filename: str, file_path: str, trace_id: str | None = None) -> Dict[str, Any]:
-    """Extracts text from an uploaded resume PDF and returns structured fields."""
+SCANNED_TEXT_MIN_CHARS = 40
+IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg")
+
+
+def _docx_text(file_path: str) -> str:
+    from docx import Document as DocxDocument
+
+    doc = DocxDocument(file_path)
+    parts = [p.text for p in doc.paragraphs if p.text.strip()]
+    for table in doc.tables:
+        for row in table.rows:
+            cells = [c.text.strip() for c in row.cells if c.text.strip()]
+            if cells:
+                parts.append(" | ".join(dict.fromkeys(cells)))
+    return "\n".join(parts)
+
+
+def extract_resume_text(file_path: str) -> tuple[str, str]:
+    """Text of a resume in any accepted format, plus how it was read:
+    "pdf_text", "pdf_ocr" (scanned PDF), "docx", "image_ocr" or "failed".
+    OCR is the same Tesseract path the fraud scanner uses (fraud_ocr.py)."""
+    from . import fraud_ocr
+
+    lower = file_path.lower()
     try:
+        if lower.endswith(".docx"):
+            return _docx_text(file_path), "docx"
+        if lower.endswith(IMAGE_EXTENSIONS):
+            text, _ = fraud_ocr.extract_text(file_path, "image")
+            return text or "", "image_ocr"
         blocks = parse_pdf(file_path)
         text = "\n".join(b["text"] for b in blocks)
+        if len(text.strip()) >= SCANNED_TEXT_MIN_CHARS:
+            return text, "pdf_text"
+        ocr_text, _ = fraud_ocr.extract_text(file_path, "pdf")
+        return ocr_text or text, "pdf_ocr"
     except Exception as e:
-        print(f"[Hiring Resume Parse Error] {e}")
-        text = ""
+        print(f"[Hiring Resume Parse Error] {type(e).__name__}: {e}")
+        return "", "failed"
+
+
+def parse_resume_file(filename: str, file_path: str, trace_id: str | None = None) -> Dict[str, Any]:
+    """Extracts text from an uploaded resume (PDF, scanned PDF, DOCX, PNG or
+    JPG) and returns structured fields."""
+    text, method = extract_resume_text(file_path)
     fields = extract_resume_fields(filename, text, trace_id=trace_id)
     fields["filename"] = filename
     fields["resume_text"] = text[:RESUME_TEXT_STORE_CHARS]
+    fields["extraction_method"] = method
     return fields
+
+
+# The name every caller (and test) uses; despite it, accepts every format above.
+parse_resume_pdf = parse_resume_file
 
 
 def _skill_matches_text(skill: str, text_lower: str) -> bool:

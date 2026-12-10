@@ -18,6 +18,8 @@ like every other metric here, and exposes nothing but a number — no user
 ids, emails or names ever leave services/presence.py's Redis sorted set
 through this route.
 """
+from typing import Optional
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -91,3 +93,18 @@ def post_presence_heartbeat(user: User = Depends(get_current_user)):
 def get_active_now(user: User = Depends(get_current_user)):
     _require_analytics_access(user)
     return presence.get_active_recruitment_user_count()
+
+
+@router.get("/funnel")
+def get_funnel(
+    days: int = Query(default=90, ge=1, le=365),
+    job_id: Optional[str] = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Hiring funnel: candidates reaching each stage, stage-to-stage
+    conversion, average days spent per stage and the slowest stage."""
+    _require_analytics_access(user)
+    if job_id:
+        rs.get_job_for_user(db, user, job_id, rs.ACTION_VIEW)
+    return analytics.hiring_funnel(db, days=days, job_id=job_id)

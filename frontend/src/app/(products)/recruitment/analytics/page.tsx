@@ -23,6 +23,7 @@ import {
 import { useRecruitment } from "../_components/RecruitmentShell";
 import { KpiTile, formatPct, formatSignedPct, formatSeconds, formatUsd, formatCount } from "./_kpi";
 import { TrendLineChart, ExecutionsBarChart, AgentBreakdownList } from "./_charts";
+import { HiringFunnelPanel } from "./_funnel";
 
 type Loaded =
   | { days: AnalyticsDays; overview: AnalyticsOverview; trends: AnalyticsTrends; breakdown: AnalyticsBreakdown; activity: RecentActivityItem[] }
@@ -82,7 +83,7 @@ export default function RecruitmentAnalyticsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Recruitment Analytics</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            Usage, AI performance and recruitment workflow impact
+            Hiring funnel, usage, AI performance and recruitment workflow impact
           </p>
         </div>
 
@@ -107,6 +108,8 @@ export default function RecruitmentAnalyticsPage() {
           ))}
         </div>
       )}
+
+      <HiringFunnelPanel days={days} />
 
       {loaded && "error" in loaded && <ErrorBanner message={loaded.error} />}
 

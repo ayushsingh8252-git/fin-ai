@@ -441,6 +441,9 @@ async def sarvam_webhook(call_record_id: str, request: Request, db: Session = De
             },
             summary=record.evaluation_summary,
             transcript_override=record.transcript or [],
+            subject_id=record.to_number,
+            agent_type="telephonic",
+            role_title=record.role_title,
         )
 
     return Response(status_code=204)

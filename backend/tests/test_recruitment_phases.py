@@ -240,7 +240,13 @@ def test_inbox_endpoint(client, db):
     assert high_match_items[0]["application_id"] == application.id
 
 
-def test_workflows_templates_and_run(client, db):
+def test_workflows_templates_and_run(client, db, SessionFactory, monkeypatch):
+    """auto_shortlist now stops at a recruiter approval step and only
+    shortlists after approval (services/workflow_engine.py)."""
+    from app.services import workflow_engine as wf
+
+    monkeypatch.setattr(wf, "SessionLocal", SessionFactory)
+    monkeypatch.setattr(wf, "dispatch_run", lambda run_id: wf.execute_run(run_id))
     c, user = client
     job = make_job(db, user)
     cand, application = make_candidate_and_app(db, job, stage="PROCESSING", match_score=90)
@@ -251,22 +257,29 @@ def test_workflows_templates_and_run(client, db):
     templates = res_tmpl.json()["templates"]
     assert len(templates) >= 3
 
-    # 2. Trigger auto_shortlist
+    # 2. Trigger auto_shortlist: runs until the approval step
     res_run = c.post("/api/v1/recruitment/workflows/runs", json={
         "template_id": "auto_shortlist",
         "job_id": job.id,
         "parameters": {"min_score": 75},
     })
-    assert res_run.status_code == 200
-    run_body = res_run.json()
+    assert res_run.status_code == 202
+    run_id = res_run.json()["id"]
+    run_body = c.get(f"/api/v1/recruitment/workflows/runs/{run_id}").json()
+    assert run_body["status"] == "awaiting_approval"
+    db.refresh(application)
+    assert application.stage == "PROCESSING"  # nothing decided before approval
+
+    # 3. Approve: the run finishes and shortlists in the approver's name
+    res_ok = c.post(f"/api/v1/recruitment/workflows/runs/{run_id}/approve", json={"approved": True})
+    assert res_ok.status_code == 200
+    run_body = c.get(f"/api/v1/recruitment/workflows/runs/{run_id}").json()
     assert run_body["status"] == "completed"
     assert run_body["completed_steps"] == run_body["total_steps"]
-
-    # Verify application got auto-shortlisted
     db.refresh(application)
     assert application.stage == "SHORTLISTED"
 
-    # 3. List runs
+    # 4. List runs
     res_runs = c.get(f"/api/v1/recruitment/workflows/runs?job_id={job.id}")
     assert res_runs.status_code == 200
     assert len(res_runs.json()["runs"]) >= 1

@@ -381,7 +381,7 @@ export interface WorkflowRunItem {
   job_id: string | null;
   workflow_type: string;
   title: string;
-  status: "queued" | "running" | "completed" | "failed" | "awaiting_hr";
+  status: "queued" | "running" | "awaiting_approval" | "completed" | "failed" | "cancelled";
   total_steps: number;
   completed_steps: number;
   current_step_name: string | null;
@@ -669,6 +669,15 @@ export const getWorkflowTemplates = () =>
 export const getWorkflowRuns = (jobId?: string) =>
   request<{ runs: WorkflowRunItem[] }>(jobId ? `/workflows/runs?job_id=${jobId}` : `/workflows/runs`);
 
+export const approveWorkflowRun = (runId: string, approved: boolean, note?: string) =>
+  request<WorkflowRunItem>(`/workflows/runs/${runId}/approve`, {
+    method: "POST",
+    body: JSON.stringify({ approved, note: note || null }),
+  });
+
+export const resumeWorkflowRun = (runId: string) =>
+  request<WorkflowRunItem>(`/workflows/runs/${runId}/resume`, { method: "POST" });
+
 export const triggerWorkflowRun = (templateId: string, jobId?: string, parameters?: Record<string, unknown>) =>
   request<WorkflowRunItem>(`/workflows/runs`, {
     method: "POST",
@@ -930,6 +939,31 @@ export interface RecentActivityItem {
   workflow: string;
   status: string | null;
 }
+
+export interface FunnelStage {
+  stage: string;
+  reached: number;
+  currently_in: number;
+  conversion_from_previous: number | null;
+  avg_days_in_stage: number | null;
+  completed_waits: number;
+  avg_open_days: number | null;
+}
+
+export interface HiringFunnel {
+  period_days: number;
+  job_id: string | null;
+  has_data: boolean;
+  total_applications: number;
+  current_stage_counts: Record<string, number>;
+  stages: FunnelStage[];
+  bottleneck: { stage: string; avg_days: number; waiting_now: number } | null;
+  rejected: number;
+  withdrawn: number;
+}
+
+export const getHiringFunnel = (days: number = 90, jobId?: string) =>
+  request<HiringFunnel>(`/analytics/funnel${qs({ days, job_id: jobId })}`);
 
 export const getAnalyticsOverview = (days: AnalyticsDays = 30) =>
   request<AnalyticsOverview>(`/analytics/overview${qs({ days })}`);

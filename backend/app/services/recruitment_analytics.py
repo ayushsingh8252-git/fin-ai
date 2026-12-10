@@ -512,3 +512,116 @@ def breakdown(db: Session, days: int = 30, now: Optional[datetime] = None) -> Di
         "documents": documents_processed_summary(db, since, now),
         "interviews": interviews_completed_summary(db, since, now),
     }
+
+
+# ── Hiring funnel ─────────────────────────────────────────────────────────
+# The metrics above measure platform usage. These measure hiring itself:
+# how many candidates reach each stage, how many move on, and how long they
+# wait. Built only from Application.stage and the stage-change activities
+# transition_stage() records (payload {"from", "to"}), so a stage nobody has
+# reached shows 0 and a stage with no completed waits shows avg_days None.
+
+FUNNEL_STAGES = ["APPLIED", "SCREENING", "SHORTLISTED", "INTERVIEW", "SELECTED", "OFFER", "HIRED"]
+
+
+def _aware(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is not None and dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def hiring_funnel(db: Session, days: int = 90, job_id: Optional[str] = None, now: Optional[datetime] = None) -> Dict[str, Any]:
+    now, since, _ = period_bounds(days, now)
+    q = db.query(Application).join(Candidate, Candidate.id == Application.candidate_id).filter(_not_demo())
+    if job_id:
+        q = q.filter(Application.job_id == job_id)
+    apps = [a for a in q.all() if _aware(a.created_at) is None or _aware(a.created_at) >= since]
+    if not apps:
+        return {"period_days": days, "job_id": job_id, "has_data": False, "total_applications": 0,
+                "current_stage_counts": {}, "stages": [], "bottleneck": None, "rejected": 0, "withdrawn": 0}
+
+    app_ids = [a.id for a in apps]
+    events = (
+        db.query(CandidateActivity)
+        .filter(CandidateActivity.application_id.in_(app_ids))
+        .order_by(CandidateActivity.created_at.asc())
+        .all()
+    )
+    reached: Dict[str, set] = defaultdict(set)
+    waits: Dict[str, List[float]] = defaultdict(list)
+    entered: Dict[str, Dict[str, datetime]] = defaultdict(dict)  # app -> stage -> entered_at
+    for a in apps:
+        if a.created_at is not None:
+            entered[a.id]["APPLIED"] = _aware(a.created_at)
+    for e in events:
+        p = e.payload or {}
+        to, frm = p.get("to"), p.get("from")
+        if not to:
+            continue
+        at = _aware(e.created_at)
+        reached[to].add(e.application_id)
+        if frm and frm in entered[e.application_id] and at:
+            waits[frm].append((at - entered[e.application_id][frm]).total_seconds() / 86400)
+        if at:
+            entered[e.application_id][to] = at
+
+    order = {s: i for i, s in enumerate(FUNNEL_STAGES)}
+    current_counts: Dict[str, int] = defaultdict(int)
+    for a in apps:
+        current_counts[a.stage] += 1
+        if a.stage in order:
+            # Being in a stage implies every earlier main stage was passed,
+            # except SCREENING, which is optional.
+            for s in FUNNEL_STAGES[: order[a.stage] + 1]:
+                if s != "SCREENING" or s == a.stage:
+                    reached[s].add(a.id)
+        if a.stage != "PROCESSING":
+            reached["APPLIED"].add(a.id)   # rejected/withdrawn ones applied too
+
+    # Candidates still sitting in a stage count as an open wait (not averaged,
+    # but reported, since a long open queue is the bottleneck itself).
+    open_waits: Dict[str, List[float]] = defaultdict(list)
+    for a in apps:
+        since_at = entered[a.id].get(a.stage)
+        if since_at and a.stage in order:
+            open_waits[a.stage].append((now - since_at).total_seconds() / 86400)
+
+    stages = []
+    prev_count = None
+    for s in FUNNEL_STAGES:
+        count = len(reached.get(s, ()))
+        w = waits.get(s, [])
+        ow = open_waits.get(s, [])
+        stages.append({
+            "stage": s,
+            "reached": count,
+            "currently_in": current_counts.get(s, 0),
+            "conversion_from_previous": round(count / prev_count, 3) if prev_count else None,
+            "avg_days_in_stage": round(sum(w) / len(w), 1) if w else None,
+            "completed_waits": len(w),
+            "avg_open_days": round(sum(ow) / len(ow), 1) if ow else None,
+        })
+        if s != "SCREENING":
+            prev_count = count if count else prev_count
+
+    candidates = [st for st in stages if st["stage"] not in ("HIRED",) and (st["avg_days_in_stage"] or st["avg_open_days"])]
+    bottleneck = None
+    if candidates:
+        worst = max(candidates, key=lambda st: max(st["avg_days_in_stage"] or 0, st["avg_open_days"] or 0))
+        bottleneck = {
+            "stage": worst["stage"],
+            "avg_days": max(worst["avg_days_in_stage"] or 0, worst["avg_open_days"] or 0),
+            "waiting_now": worst["currently_in"],
+        }
+
+    return {
+        "period_days": days,
+        "job_id": job_id,
+        "has_data": True,
+        "total_applications": len(apps),
+        "current_stage_counts": dict(current_counts),
+        "stages": stages,
+        "bottleneck": bottleneck,
+        "rejected": current_counts.get("REJECTED", 0),
+        "withdrawn": current_counts.get("WITHDRAWN", 0),
+    }

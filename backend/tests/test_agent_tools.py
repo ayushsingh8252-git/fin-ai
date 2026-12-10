@@ -161,12 +161,10 @@ def candidate_id():
         db.close()
 
 
-def test_calculate_candidate_score_falls_back_to_stable_placeholder(candidate_id):
+def test_calculate_candidate_score_has_no_score_before_any_interview(candidate_id):
     """No CallRecord/ScreeningResult/episodic episode exists for this
-    candidate, so both scores must come from the seeded placeholder — and
-    calling it twice must return the exact same numbers (seeded by
-    candidate_id, not re-randomized), matching memory/orchestrator.py's
-    _placeholder_score contract."""
+    candidate, so both scores must be None (never a made-up number) and
+    flagged not-real, stably across calls."""
     payload = {"candidate_id": candidate_id, "candidate_name": "Placeholder Test Candidate"}
     r1 = _call("hiring", "calculate_candidate_score", payload)
     r2 = _call("hiring", "calculate_candidate_score", payload)
@@ -174,9 +172,8 @@ def test_calculate_candidate_score_falls_back_to_stable_placeholder(candidate_id
     d1, d2 = r1.json(), r2.json()
     assert d1["telephonic_score_is_real"] is False
     assert d1["ai_interview_score_is_real"] is False
-    assert d1["telephonic_score"] == d2["telephonic_score"]
-    assert d1["ai_interview_score"] == d2["ai_interview_score"]
-    assert 62 <= d1["telephonic_score"] <= 91
+    assert d1["telephonic_score"] is None and d1["ai_interview_score"] is None
+    assert d1 == d2
 
 
 def test_composite_scorecard_persists_both_interview_types(candidate_id):

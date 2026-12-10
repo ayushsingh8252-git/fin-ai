@@ -85,7 +85,7 @@ interface Candidate {
   // Enterprise Orchestration Layer scores table — populated from
   // POST /api/v1/orchestrator/candidates/schedule once a slot is booked.
   // Real when a completed CallRecord / Screening episode already exists for
-  // this candidate, otherwise a stable placeholder (isReal flags say which).
+  // this candidate, otherwise null (shown as a dash) until an interview runs.
   telephonicScore: number | null;
   telephonicScoreIsReal: boolean;
   aiInterviewScore: number | null;
@@ -698,7 +698,7 @@ export default function HiringAutomationPage() {
 
     // Enterprise Orchestration Layer: persist the schedule and pull in the
     // candidate's score (real, if a completed CallRecord/Screening episode
-    // already exists — otherwise a stable placeholder) for the scores table.
+    // already exists — otherwise null) for the scores table.
     const candidate = candidates.find((c) => c.id === candidateId);
     if (!candidate) return;
     (async () => {

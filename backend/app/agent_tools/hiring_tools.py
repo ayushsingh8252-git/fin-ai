@@ -11,9 +11,8 @@ CandidateScoreCard, and no fraud check ever fed into it either. There is also
 no "eligibility check" anywhere in the real code, so this file does not
 invent one. `memory/orchestrator.py`'s `schedule_candidate_interview` already
 looks up a real score from CallRecord/ScreeningResult/episodic memory and
-only falls back to a stable seeded-random placeholder (62-91) when neither
-exists yet — that real/placeholder distinction is preserved as-is
-(`*_is_real` in the output), not hidden.
+returns None when neither exists yet (`*_is_real` says which) — it never
+invents a score.
 
 Per an explicit product decision (see conversation record), this file DOES
 add one small piece of real behavior beyond pure wrapping: the composite
@@ -31,7 +30,7 @@ Inner tools -> composite:
     match_candidate_requirement     (services/hiring_service.py::match_candidate_to_requirement)
     run_candidate_screening         (reuses screening_tools.connector's run_screening_analysis)
     run_candidate_fraud_check       (reuses fraud_tools.connector's run_fraud_check)
-    calculate_candidate_score       (memory/orchestrator.py's real-score lookup + placeholder fallback, read-only)
+    calculate_candidate_score       (memory/orchestrator.py's real-score lookup, None when no interview ran, read-only)
     generate_candidate_scorecard    (memory/orchestrator.py::schedule_candidate_interview, persists)
     get_candidate_scorecard         (composite: orchestrates the above + fraud fold-in)
 """
@@ -178,7 +177,7 @@ class HiringConnector(BaseMCPConnector):
             name="calculate_candidate_score",
             description=(
                 "Look up a candidate's real telephonic and AI-interview scores if a completed call/interview "
-                "already exists, falling back to a stable placeholder otherwise. Read-only — does not persist "
+                "already exists; scores are null until one has run. Read-only — does not persist "
                 "anything (use generate_candidate_scorecard to persist)."
             ),
             input_schema={
@@ -196,7 +195,7 @@ class HiringConnector(BaseMCPConnector):
             name="generate_candidate_scorecard",
             description=(
                 "Upsert a candidate's persisted scorecard row for one interview_type ('telephonic' or 'ai'), "
-                "filling in a real score if available or a placeholder otherwise. Wraps "
+                "filling in a real score if available (null otherwise). Wraps "
                 "memory/orchestrator.py::schedule_candidate_interview exactly."
             ),
             input_schema={
@@ -315,7 +314,7 @@ class HiringConnector(BaseMCPConnector):
 
     def _calculate_candidate_score(self, params: Dict[str, Any]) -> Dict[str, Any]:
         from ..database import SessionLocal
-        from ..memory.orchestrator import _lookup_real_ai_interview_score, _lookup_real_telephonic_score, _placeholder_score
+        from ..memory.orchestrator import _lookup_real_ai_interview_score, _lookup_real_telephonic_score
 
         candidate_id = params.get("candidate_id")
         candidate_name = params.get("candidate_name")
@@ -332,9 +331,9 @@ class HiringConnector(BaseMCPConnector):
 
         return {
             "candidate_id": candidate_id,
-            "telephonic_score": real_telephonic if real_telephonic is not None else _placeholder_score(f"tel:{candidate_id}"),
+            "telephonic_score": real_telephonic,
             "telephonic_score_is_real": real_telephonic is not None,
-            "ai_interview_score": real_ai if real_ai is not None else _placeholder_score(f"ai:{candidate_id}"),
+            "ai_interview_score": real_ai,
             "ai_interview_score_is_real": real_ai is not None,
         }
 

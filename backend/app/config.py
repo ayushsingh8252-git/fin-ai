@@ -164,6 +164,10 @@ class Settings(BaseSettings):
     # postgres container there too, since 5432 was already occupied by
     # another Postgres instance on the host during development.
     EPISODIC_DATABASE_URL: str = "postgresql+psycopg2://policy:policy@localhost:5433/policy_episodic"
+    # Retention for episodic (interview/call) memory, in days. 0 = keep
+    # forever. When set, episodes older than this are purged at startup;
+    # an HR admin can also purge on demand (POST /recruitment/governance/purge-memory).
+    MEMORY_RETENTION_DAYS: int = 0
 
     # Working/short-term memory: how long a session's live state (current
     # question, running transcript, latest sentiment) survives in Redis with

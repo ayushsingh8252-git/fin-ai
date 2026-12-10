@@ -78,3 +78,23 @@ def get_related(entity_id: str, depth: int = 1) -> dict:
         }
     finally:
         db.close()
+
+
+def delete_nodes(node_ids: list) -> int:
+    """Governance: removes these nodes and every edge touching them."""
+    if not node_ids:
+        return 0
+    from sqlalchemy import or_
+
+    db = SessionLocal()
+    try:
+        db.query(GraphEdge).filter(or_(GraphEdge.source_id.in_(node_ids), GraphEdge.target_id.in_(node_ids))).delete(synchronize_session=False)
+        n = db.query(GraphNode).filter(GraphNode.id.in_(node_ids)).delete(synchronize_session=False)
+        db.commit()
+        return n
+    except Exception as e:
+        db.rollback()
+        print(f"[Graph Memory Error]: delete failed: {type(e).__name__}")
+        return 0
+    finally:
+        db.close()

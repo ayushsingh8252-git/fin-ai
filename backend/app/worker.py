@@ -460,7 +460,7 @@ def fraud_scan_application_task(self, application_id: str, scan_id: str):
     from .database import SessionLocal
     from .models import Application, Candidate, FraudScan
     from .services import recruitment_service as rs
-    from .services.fraud_orchestrator import run_scan
+    from .services.fraud_orchestrator import run_scan_sync
 
     task_id = self.request.id
     logger.info("[recruitment] task_id=%s fraud_scan_application started for app %s scan %s", task_id, application_id, scan_id)
@@ -484,7 +484,11 @@ def fraud_scan_application_task(self, application_id: str, scan_id: str):
         db.commit()
 
         try:
-            result = run_scan(cand.resume_file_path, "pdf")
+            from .services.recruitment_service import fraud_content_type
+            content_type = fraud_content_type(cand.resume_file_path)
+            if content_type is None:
+                raise ValueError("Fraud scanning supports PDF and image resumes; this resume is a DOCX file.")
+            result = run_scan_sync(scan_id, cand.resume_file_path, content_type)
             scan.result = result
             scan.status = "complete"
         except Exception as exc:
@@ -645,3 +649,14 @@ def analyze_candidate_ocean_task(self, session_id: str):
         if attempt >= self.max_retries:
             raise
         raise self.retry(exc=e, countdown=_ocean_retry_countdown(attempt + 1))
+
+
+# ── Recruitment workflows ─────────────────────────────────────────────────
+# services/workflow_engine.py holds the steps; this task only runs them. A
+# run stops at an approval step and is re-dispatched after approval.
+
+@celery_app.task(name="workflow_run")
+def workflow_run_task(run_id: str):
+    from .services.workflow_engine import execute_run
+
+    return execute_run(run_id)

@@ -111,7 +111,7 @@ export function UploadPanel({
     const accepted: Entry[] = [];
     const notes: string[] = [];
     for (const file of Array.from(list)) {
-      if (!/\.(pdf|docx)$/i.test(file.name)) notes.push(`${file.name}: Only PDF/DOCX resumes supported.`);
+      if (!/\.(pdf|docx|png|jpe?g)$/i.test(file.name)) notes.push(`${file.name}: Only PDF, DOCX, PNG or JPG resumes are supported.`);
       else if (file.size === 0) notes.push(`${file.name}: Empty file.`);
       else if (file.size > MAX_FILE_BYTES) notes.push(`${file.name}: Exceeds ${MAX_FILE_BYTES / (1024 * 1024)} MB limit.`);
       else {
@@ -342,7 +342,7 @@ export function UploadPanel({
                   ref={inputRef}
                   type="file"
                   multiple
-                  accept=".pdf,.docx"
+                  accept=".pdf,.docx,.png,.jpg,.jpeg"
                   onChange={(e) => e.target.files?.length && addFiles(e.target.files)}
                   className="hidden"
                 />

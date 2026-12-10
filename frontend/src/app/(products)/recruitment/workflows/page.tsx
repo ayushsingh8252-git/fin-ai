@@ -13,6 +13,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   getWorkflowTemplates, getWorkflowRuns, triggerWorkflowRun, listJobs,
+  approveWorkflowRun, resumeWorkflowRun,
   type WorkflowTemplate, type WorkflowRunItem, type Job,
   errorMessage,
 } from "@/lib/recruitmentApi";
@@ -38,7 +39,7 @@ const DEFAULT_PIPELINE_STEPS: PipelineStep[] = [
     description: "Automatically pulls out contact details, job history, and technical competencies from PDF or Word documents.",
     enabled: true,
     config: {
-      "Supported Formats": "PDF, DOCX",
+      "Supported Formats": "PDF, DOCX, PNG, JPG",
       "Max File Size": "25 MB",
       "Smart Text Recognition": "Enabled",
     },
@@ -139,6 +140,31 @@ export default function WorkflowsPage() {
       cancelled = true;
     };
   }, [refresh]);
+
+  // Runs execute in the background: poll while any is queued or running.
+  const activeRun = runs.some((r) => r.status === "queued" || r.status === "running");
+  useEffect(() => {
+    if (!activeRun) return;
+    const t = setInterval(() => {
+      getWorkflowRuns().then((res) => setRuns(res.runs || [])).catch(() => {});
+    }, 3000);
+    return () => clearInterval(t);
+  }, [activeRun]);
+
+  const [actingRunId, setActingRunId] = useState<string | null>(null);
+  const actOnRun = async (runId: string, action: "approve" | "reject" | "resume") => {
+    setActingRunId(runId);
+    try {
+      if (action === "resume") await resumeWorkflowRun(runId);
+      else await approveWorkflowRun(runId, action === "approve");
+      toast("success", action === "approve" ? "Approved — the run is continuing." : action === "reject" ? "Run rejected and cancelled." : "Run resumed.");
+      setRefresh((n) => n + 1);
+    } catch (err) {
+      toast("error", errorMessage(err));
+    } finally {
+      setActingRunId(null);
+    }
+  };
 
   const runSimulation = () => {
     if (simulating) return;
@@ -492,12 +518,36 @@ export default function WorkflowsPage() {
                     "rounded-full px-2.5 py-0.5 text-[10px] font-mono font-bold capitalize border",
                     r.status === "completed"
                       ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                      : "bg-zinc-100 text-zinc-700 border-zinc-200"
+                      : r.status === "awaiting_approval"
+                        ? "bg-amber-50 text-amber-700 border-amber-200"
+                        : r.status === "failed"
+                          ? "bg-red-50 text-red-700 border-red-200"
+                          : "bg-zinc-100 text-zinc-700 border-zinc-200"
                   )}>
-                    {r.status}
+                    {r.status.replace("_", " ")}
                   </span>
+                  <span className="text-[10px] text-zinc-400 font-mono">{r.completed_steps}/{r.total_steps} steps</span>
                 </div>
                 {r.summary && <p className="text-zinc-600 text-xs font-medium">{r.summary}</p>}
+                {r.error && <p className="text-red-600 text-xs font-medium">{r.error}</p>}
+                {r.status === "awaiting_approval" && (
+                  <div className="flex gap-2 pt-1">
+                    <Button size="sm" disabled={actingRunId === r.id} onClick={() => actOnRun(r.id, "approve")}
+                      className="h-7 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">
+                      <Check className="h-3 w-3 mr-1" /> Approve
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={actingRunId === r.id} onClick={() => actOnRun(r.id, "reject")}
+                      className="h-7 rounded-lg text-[11px] font-semibold">
+                      Reject
+                    </Button>
+                  </div>
+                )}
+                {r.status === "failed" && (
+                  <Button size="sm" variant="outline" disabled={actingRunId === r.id} onClick={() => actOnRun(r.id, "resume")}
+                    className="h-7 rounded-lg text-[11px] font-semibold mt-1">
+                    <RefreshCw className="h-3 w-3 mr-1" /> Resume from failed step
+                  </Button>
+                )}
               </div>
 
               <div className="flex items-center gap-2 text-[11px] text-zinc-400 font-mono shrink-0">

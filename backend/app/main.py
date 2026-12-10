@@ -101,6 +101,26 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"[Lifespan Startup Warning] demo_seed backfill failed: {e}")
 
+    # 0c. Resume recruitment workflow runs that a restart interrupted
+    # mid-step (services/workflow_engine.py saves state per step).
+    try:
+        from .services.workflow_engine import recover_interrupted_runs
+        resumed = recover_interrupted_runs()
+        if resumed:
+            print(f"[Lifespan Startup] Resumed {resumed} interrupted workflow run(s)")
+    except Exception as e:
+        print(f"[Lifespan Startup Warning] workflow recovery failed: {e}")
+
+    # 0d. Memory retention (MEMORY_RETENTION_DAYS; 0 = keep forever).
+    try:
+        from .config import settings as _settings
+        if _settings.MEMORY_RETENTION_DAYS > 0:
+            from .services.memory_governance import purge_memory_older_than
+            purged = purge_memory_older_than(_settings.MEMORY_RETENTION_DAYS)
+            print(f"[Lifespan Startup] Retention purge removed {purged['episodic_episodes']} old episode(s)")
+    except Exception as e:
+        print(f"[Lifespan Startup Warning] retention purge failed: {e}")
+
     # 1. Warm up embedding model (bge-base-en-v1.5) & run dummy forward-pass
     # to eliminate the 17.4s cold-start on the first user query.
     try:

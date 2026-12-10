@@ -9,9 +9,8 @@ in two places once an interview has actually run — `CallRecord` (Telephonic
 Agent, SQLite) and episodic memory (Screening/AI Interview Agent, Postgres,
 keyed by the candidate's email as subject_id — see api/screening.py's
 `orchestrator.start_session("screening", session.email, ...)`) — so
-scheduling looks each of those up first and only falls back to a stable
-placeholder score (seeded by candidate_id, so it doesn't jump around on
-refresh) when nothing real has landed yet. `*_is_real` on the stored row
+scheduling looks each of those up and leaves the score None when nothing
+real has landed yet (it used to show a seeded random number here). `*_is_real` on the stored row
 tells the frontend which is which.
 
 Previously this was frontend-only marketing copy (an "Orchestrator / MCP
@@ -32,13 +31,12 @@ Redis/Postgres/Pinecone/SQLite/networkx individually —
 
 Agents call this instead of touching individual memory modules directly.
 """
-import random
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from . import episodic_memory, global_memory, graph_memory, semantic_memory, working_memory
-from .episodic_db import episodic_db_available
+from . import episodic_memory, global_memory, graph_memory, identity, semantic_memory, working_memory
+from .episodic_db import episodic_backend, episodic_db_available, postgres_available
 from ..services.cache import get_redis_client
 
 
@@ -51,7 +49,13 @@ def _role_node_id(role_title: str) -> str:
 
 
 def start_session(agent_type: str, subject_id: str, role_title: Optional[str] = None, session_id: Optional[str] = None) -> dict:
+    """`subject_id` may be an email, a phone number or a `cand:<id>` key; it is
+    resolved to the person's one canonical key (memory/identity.py) so every
+    agent writes the same person's memory under the same key."""
     session_id = session_id or str(uuid.uuid4())
+    if subject_id and not subject_id.startswith(identity.CANDIDATE_PREFIX):
+        subject_id = identity.resolve_subject(subject_id)
+    subject_id = subject_id or "unknown"
     state = working_memory.start_session_state(session_id, agent_type, subject_id, role_title)
 
     try:
@@ -74,6 +78,9 @@ def end_session(
     scores: Optional[dict] = None,
     summary: Optional[str] = None,
     transcript_override: Optional[list] = None,
+    subject_id: Optional[str] = None,
+    agent_type: Optional[str] = None,
+    role_title: Optional[str] = None,
 ) -> dict:
     """Folds working memory into episodic + semantic memory, then clears it.
     Safe to call even if the session already expired from Redis (e.g. a
@@ -82,12 +89,18 @@ def end_session(
     `transcript_override` lets a caller that already holds the full
     transcript client-side (e.g. the Screening Agent's browser-driven
     interview, which doesn't stream turns through /orchestrator/session/turn)
-    supply it directly instead of relying on what's in Redis."""
+    supply it directly instead of relying on what's in Redis.
+
+    `subject_id` / `agent_type` / `role_title` are used when working memory
+    has no state for the session (Redis down or expired); before, such a
+    session was stored under subject "unknown" and lost to every lookup."""
     state = working_memory.end_session_state(session_id) or {}
     transcript = transcript_override if transcript_override is not None else state.get("current_transcript", [])
-    subject_id = state.get("subject_id", "unknown")
-    agent_type = state.get("agent_type", "unknown")
-    role_title = state.get("role_title")
+    subject_id = state.get("subject_id") or subject_id or "unknown"
+    if subject_id != "unknown" and not subject_id.startswith(identity.CANDIDATE_PREFIX):
+        subject_id = identity.resolve_subject(subject_id)
+    agent_type = state.get("agent_type") or agent_type or "unknown"
+    role_title = state.get("role_title") or role_title
     sentiment = state.get("sentiment")
 
     question_summary = "; ".join(t["text"] for t in transcript if t.get("role") == "agent")[:2000]
@@ -127,14 +140,50 @@ def get_context_for(subject_id: str, role_title: Optional[str] = None, query_tex
     the read-side counterpart to the write-side lifecycle above, for any
     agent that wants "everything we know about this candidate" before it
     asks its next question."""
+    aliases = identity.subject_aliases(subject_id)
+    canonical = aliases[0] if aliases else subject_id
+    for key in aliases:
+        if key.startswith(identity.CANDIDATE_PREFIX):
+            canonical = key
+            break
     context: dict[str, Any] = {
-        "subject_id": subject_id,
+        "subject_id": canonical,
+        "aliases": aliases,
         "global": {"role": global_memory.get_role(role_title) if role_title else None},
-        "episodic": episodic_memory.get_episodes_for_subject(subject_id),
-        "semantic": semantic_memory.retrieve_facts(query_text or subject_id, entity_id=subject_id),
-        "graph": graph_memory.get_related(_candidate_node_id(subject_id)),
+        "episodic": episodic_memory.get_episodes_for_subject(canonical, aliases=aliases),
+        "semantic": semantic_memory.retrieve_facts(query_text or canonical, entity_ids=aliases),
+        "graph": graph_memory.get_related(_candidate_node_id(canonical)),
     }
     return context
+
+
+def prior_sessions_brief(subject_id: str, exclude_session_id: Optional[str] = None, limit: int = 3, max_chars: int = 1200) -> str:
+    """A short plain-text summary of this person's earlier finished sessions
+    (any agent), for an interviewer prompt. Empty string when there are none.
+    Only facts already stored in episodic memory are used."""
+    if not subject_id:
+        return ""
+    try:
+        episodes = episodic_memory.get_episodes_for_subject(subject_id, limit=limit + 1)
+    except Exception as e:
+        print(f"[Orchestrator Warning]: prior-session lookup failed: {type(e).__name__}")
+        return ""
+    lines = []
+    for ep in episodes:
+        if ep.get("session_id") == exclude_session_id:
+            continue
+        when = (ep.get("ended_at") or ep.get("started_at") or "")[:10]
+        scores = {k: v for k, v in (ep.get("scores") or {}).items() if v is not None}
+        score_txt = ", ".join(f"{k.replace('_score', '')} {v}" for k, v in scores.items())
+        summary = (ep.get("answer_summary") or "").strip().replace("\n", " ")[:300]
+        lines.append(
+            f"- {when} {ep.get('agent_type') or 'session'} for {ep.get('role_title') or 'a role'}"
+            + (f" (scores: {score_txt})" if score_txt else "")
+            + (f": {summary}" if summary else "")
+        )
+        if len(lines) >= limit:
+            break
+    return "\n".join(lines)[:max_chars]
 
 
 def memory_health() -> dict:
@@ -170,7 +219,9 @@ def memory_health() -> dict:
 
     return {
         "working_memory_redis": redis_ok,
-        "episodic_memory_postgres": postgres_ok,
+        "episodic_memory_postgres": postgres_available(),
+        "episodic_memory_available": postgres_ok,
+        "episodic_memory_backend": episodic_backend(),
         "semantic_memory_pinecone": pinecone_ok,
         "global_memory_sqlite": sqlite_ok,
         "graph_memory_sqlite": sqlite_ok,
@@ -246,13 +297,6 @@ def _lookup_real_ai_interview_score(email: Optional[str]) -> Optional[int]:
     return None
 
 
-def _placeholder_score(seed_key: str) -> int:
-    """Stable (not re-randomized on every request) placeholder in a plausible
-    band, so the UI doesn't flicker a different number on every refresh
-    before the real interview has actually happened."""
-    return random.Random(seed_key).randint(62, 91)
-
-
 def schedule_candidate_interview(
     candidate_id: str,
     candidate_name: str,
@@ -263,8 +307,9 @@ def schedule_candidate_interview(
 ) -> dict:
     """Upserts this candidate's CandidateScoreCard row when an interview is
     scheduled from the hiring-automation UI, filling in a real score if one
-    already exists (from a completed CallRecord / Screening episode) or a
-    stable placeholder otherwise. `interview_type` is "telephonic" or "ai".
+    already exists (from a completed CallRecord / Screening episode). With no
+    real score the field stays None: a made-up number must never appear in
+    a hiring table. `interview_type` is "telephonic" or "ai".
     `slot_date`/`slot_time` are the candidate-picked calendar slot labels
     (e.g. "Mon, Jan 12" / "10:00 AM") — persisted so the Telephonic Agent and
     Screening Agent pages can list upcoming interviews scheduled from the
@@ -285,14 +330,14 @@ def schedule_candidate_interview(
         now = datetime.now(timezone.utc)
         if interview_type == "telephonic":
             real = _lookup_real_telephonic_score(db, candidate_name)
-            row.telephonic_score = real if real is not None else _placeholder_score(f"tel:{candidate_id}")
+            row.telephonic_score = real
             row.telephonic_score_is_real = "true" if real is not None else "false"
             row.telephonic_scheduled_at = now
             row.telephonic_slot_date = slot_date
             row.telephonic_slot_time = slot_time
         elif interview_type == "ai":
             real = _lookup_real_ai_interview_score(email)
-            row.ai_interview_score = real if real is not None else _placeholder_score(f"ai:{candidate_id}")
+            row.ai_interview_score = real
             row.ai_interview_score_is_real = "true" if real is not None else "false"
             row.ai_interview_scheduled_at = now
             row.ai_interview_slot_date = slot_date

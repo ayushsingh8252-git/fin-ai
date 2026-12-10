@@ -116,6 +116,40 @@ def _serialize_interview_report(result: models.ScreeningResult) -> dict:
     }
 
 
+def _with_memory_context(session_id: Optional[str], resume_context: Optional[str]) -> Optional[str]:
+    """For an invite-link interview, appends a short summary of the
+    candidate's earlier sessions (phone screen, previous interviews) from
+    episodic memory, so the interviewer can follow up instead of repeating
+    itself. Computed once per session and cached; never raises."""
+    if not session_id:
+        return resume_context
+    brief = _MEMORY_BRIEFS.get(session_id)
+    if brief is None:
+        brief = ""
+        try:
+            db = SessionLocal()
+            try:
+                session = db.get(models.ScreeningSession, session_id)
+                email = session.email if session else None
+            finally:
+                db.close()
+            if email:
+                brief = orchestrator.prior_sessions_brief(email, exclude_session_id=session_id)
+        except Exception as e:
+            print(f"[Interview Memory] prior-session lookup failed session={session_id}: {type(e).__name__}")
+        if len(_MEMORY_BRIEFS) > 500:
+            _MEMORY_BRIEFS.clear()
+        _MEMORY_BRIEFS[session_id] = brief
+    if not brief:
+        return resume_context
+    note = ("Earlier sessions with this candidate (from memory — you may follow up on these, "
+            "do not repeat questions already covered):\n" + brief)
+    return f"{resume_context.strip()}\n\n{note}" if resume_context else note
+
+
+_MEMORY_BRIEFS: dict = {}
+
+
 @router.post("/interview/turn")
 @limiter.limit("30/minute")
 async def interview_turn(request: Request, payload: InterviewTurnRequest, db: Session = Depends(get_db)):
@@ -142,7 +176,8 @@ async def interview_turn(request: Request, payload: InterviewTurnRequest, db: Se
         # request (other candidates' turns, transcribe, tts...) for as long
         # as the LLM call takes. run_in_threadpool moves it off the loop.
         result = await run_in_threadpool(
-            generate_next_turn, history, payload.role_title, payload.jd_text, payload.max_turns, payload.resume_context
+            generate_next_turn, history, payload.role_title, payload.jd_text, payload.max_turns,
+            _with_memory_context(payload.session_id, payload.resume_context),
         )
         if result.get("question"):
             result["question"] = check_output(result["question"]).text
@@ -260,6 +295,9 @@ async def interview_evaluate(
                 },
                 summary=evaluation.get("summary"),
                 transcript_override=transcript,
+                subject_id=(session.email if session else None) or payload.email,
+                agent_type="screening",
+                role_title=(session.role_title if session else None) or payload.role_title,
             )
 
             result = models.ScreeningResult(
@@ -371,7 +409,7 @@ async def interview_websocket_endpoint(websocket: WebSocket, session_id: str):
         role_title = data.get("role_title", "the open role")
         jd_text = data.get("jd_text")
         max_turns = data.get("max_turns", 6)
-        resume_context = data.get("resume_context")
+        resume_context = _with_memory_context(session_id, data.get("resume_context"))
 
         # 0. Invite-link sessions: the server's own transcript must
         # agree with the client's history before a new question is
@@ -479,7 +517,8 @@ async def interview_websocket_endpoint(websocket: WebSocket, session_id: str):
         await websocket.send_json({"type": "turn_start", "turn_id": turn_id})
         deltas = stream_next_turn(
             history, data.get("role_title", "the open role"), data.get("jd_text"),
-            data.get("max_turns", 6), data.get("resume_context"), result=result, timings=timings,
+            data.get("max_turns", 6), _with_memory_context(session_id, data.get("resume_context")),
+            result=result, timings=timings,
         )
         outcome = "completed"
         try:

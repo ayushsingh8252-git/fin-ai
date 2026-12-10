@@ -127,3 +127,23 @@ async def run_scan(
         error_payload = {"steps": steps, "error": str(e)}
         _save(scan_id, "error", error_payload)
         yield {"type": "error", "message": str(e), "steps": steps}
+
+
+def run_scan_sync(scan_id: str, file_path: str, content_type: str) -> dict:
+    """Runs the full scan to completion outside an event loop (Celery task,
+    sync FastAPI route in the threadpool) and returns the overall result.
+    Raises RuntimeError if the scan ended in error. The recruitment callers
+    used to call run_scan(path, type) directly, which is a TypeError (it is
+    an async generator that also needs scan_id), so every recruitment fraud
+    scan was stored as "error"."""
+
+    async def _drain() -> dict:
+        overall: dict = {}
+        async for event in run_scan(scan_id, file_path, content_type):
+            if event.get("type") == "complete":
+                overall = event.get("overall") or {}
+            elif event.get("type") == "error":
+                raise RuntimeError(event.get("message") or "Fraud scan failed")
+        return overall
+
+    return asyncio.run(_drain())

@@ -285,6 +285,23 @@ def _looks_like_pdf(content: bytes) -> bool:
     return b"%PDF-" in content[:1024]
 
 
+RESUME_EXTENSIONS = {".pdf", ".docx", ".png", ".jpg", ".jpeg"}
+
+
+def _content_matches_extension(ext: str, content: bytes) -> bool:
+    """Magic-byte check per accepted type, so a renamed file of another kind
+    is refused on content, not trusted on its extension."""
+    if ext == ".pdf":
+        return _looks_like_pdf(content)
+    if ext == ".docx":
+        return content[:4] == b"PK\x03\x04"   # DOCX is a zip container
+    if ext == ".png":
+        return content[:8] == b"\x89PNG\r\n\x1a\n"
+    if ext in (".jpg", ".jpeg"):
+        return content[:3] == b"\xff\xd8\xff"
+    return False
+
+
 from concurrent.futures import ThreadPoolExecutor
 
 _resume_executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="recruitment-fallback")
@@ -360,16 +377,17 @@ async def upload_resumes(
         name = safe_filename(f.filename)
         reason, stored = None, None
 
-        if os.path.splitext(name)[1].lower() != ".pdf":
-            reason = "Only PDF resumes are supported."
+        ext = os.path.splitext(name)[1].lower()
+        if ext not in RESUME_EXTENSIONS:
+            reason = "Only PDF, DOCX, PNG or JPG resumes are supported."
         else:
             content = await f.read()
             if not content:
                 reason = "The file is empty."
             elif len(content) > MAX_UPLOAD_BYTES:
                 reason = f"The file exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)}MB limit."
-            elif not _looks_like_pdf(content):
-                reason = "This file is not a valid PDF."
+            elif not _content_matches_extension(ext, content):
+                reason = f"This file is not a valid {ext.lstrip('.').upper()}."
             else:
                 stored = os.path.join(RESUME_DIR, f"{upload_id}_{name}")
                 with open(stored, "wb") as out:
@@ -749,7 +767,11 @@ def download_resume(candidate_id: str, db: Session = Depends(get_db), user: User
     path = os.path.abspath(cand.resume_file_path or "")
     if not cand.resume_file_path or os.path.commonpath([path, root]) != root or not os.path.isfile(path):
         raise HTTPException(status_code=404, detail="Resume file not found.")
-    return FileResponse(path, media_type="application/pdf", filename=cand.resume_filename or "resume.pdf")
+    media = {
+        ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+    }.get(os.path.splitext(path)[1].lower(), "application/pdf")
+    return FileResponse(path, media_type=media, filename=cand.resume_filename or os.path.basename(path))
 
 
 # ── Fraud scan ───────────────────────────────────────────────────────────
@@ -764,6 +786,9 @@ def trigger_fraud_scan(
     cand = db.get(Candidate, app.candidate_id)
     if not cand or not cand.resume_file_path or not os.path.isfile(cand.resume_file_path):
         raise HTTPException(status_code=409, detail="This candidate has no resume to scan.")
+    content_type = rs.fraud_content_type(cand.resume_file_path)
+    if content_type is None:
+        raise HTTPException(status_code=409, detail="Fraud scanning supports PDF and image resumes; this resume is a DOCX file.")
 
     if app.fraud_scan_id:
         existing = db.get(models.FraudScan, app.fraud_scan_id)
@@ -774,7 +799,7 @@ def trigger_fraud_scan(
     scan_id = str(uuid.uuid4())
     scan = models.FraudScan(
         id=scan_id, filename=cand.resume_filename or "resume.pdf",
-        file_path=cand.resume_file_path, content_type="pdf", status="scanning",
+        file_path=cand.resume_file_path, content_type=content_type, status="scanning",
     )
     db.add(scan)
     app.fraud_scan_id = scan_id
@@ -791,8 +816,8 @@ def trigger_fraud_scan(
 
     if not queued_async:
         try:
-            from ..services.fraud_orchestrator import run_scan
-            result = run_scan(cand.resume_file_path, "pdf")
+            from ..services.fraud_orchestrator import run_scan_sync
+            result = run_scan_sync(scan_id, cand.resume_file_path, content_type)
             scan.result = result
             scan.status = "complete"
         except Exception as exc:
@@ -1051,48 +1076,16 @@ def send_screening_invite(
     """Send a screening invite for this application's candidate.
     Creates a ScreeningSession and links it to the application."""
     app = rs.get_application_for_user(db, user, application_id, rs.ACTION_ANALYZE)
-    cand = db.get(Candidate, app.candidate_id)
-    if not cand or not cand.email:
-        raise HTTPException(status_code=409, detail="This candidate has no email address for the invite.")
-
-    if app.screening_session_id:
-        existing = db.get(models.ScreeningSession, app.screening_session_id)
-        if existing and existing.status != "completed":
-            raise HTTPException(status_code=409, detail="A screening session is already in progress for this application.")
-
-    job = db.get(Role, app.job_id)
-    if not job:
-        raise HTTPException(status_code=404, detail="Job not found.")
-
-    jd_text = body.jd_text or job.jd_text or ""
-    session_id = str(uuid.uuid4())
-    session = models.ScreeningSession(
-        id=session_id, email=cand.email,
-        role_title=job.title, jd_text=jd_text, status="invited",
-    )
-    db.add(session)
-    app.screening_session_id = session_id
-    db.commit()
-
-    from ..config import settings
-    from ..services.email_service import send_invite_email
-    interview_link = f"{settings.FRONTEND_BASE_URL.rstrip('/')}/screening-agent/session/{session_id}"
-    sent = send_invite_email(cand.email, job.title, interview_link)
-
-    rs.record_activity(
-        db, candidate_id=cand.id, application_id=app.id, job_id=app.job_id,
-        event_type="candidate.screening_invited", actor_type=rs.ACTOR_HR,
-        actor_user_id=user.id,
-        summary=f"Screening invite {'sent' if sent else 'created (email failed)'} to {cand.email}",
-        payload={"session_id": session_id, "email_sent": sent, "interview_link": interview_link},
-        dedupe_key=f"screening_invite:{session_id}",
-    )
-    db.commit()
-
+    try:
+        out = rs.create_screening_invite(db, app, actor_type=rs.ACTOR_HR, actor_user_id=user.id, jd_text=body.jd_text)
+    except ValueError as e:
+        status = 404 if str(e) == "Job not found." else 409
+        raise HTTPException(status_code=status, detail=str(e))
+    sent = out["email_sent"]
     return {
-        "session_id": session_id, "interview_link": interview_link,
+        "session_id": out["session_id"], "interview_link": out["interview_link"],
         "email_sent": sent,
-        "message": f"Invite sent to {cand.email}." if sent else "Session created, but the invite email could not be sent. Share the link manually.",
+        "message": f"Invite sent to {out['email']}." if sent else "Session created, but the invite email could not be sent. Share the link manually.",
     }
 
 
@@ -1957,51 +1950,58 @@ def get_inbox(
     }
 
 
-# ── Workflows ────────────────────────────────────────────────────────────
+# ── Governance: erase a candidate, retention ─────────────────────────────
 
-WORKFLOW_TEMPLATES = [
-    {
-        "id": "auto_shortlist",
-        "name": "Auto-Screen & Shortlist",
-        "description": "Evaluates all processed candidates against JD requirements and automatically shortlists candidates scoring above threshold.",
-        "icon": "Zap",
-        "default_params": {"min_score": 75},
-        "steps": [
-            {"name": "Filter Criteria", "action": "filter_candidates"},
-            {"name": "Integrity Check", "action": "scan_resumes"},
-            {"name": "Shortlist Matching", "action": "transition_shortlisted"},
-        ],
-    },
-    {
-        "id": "fraud_check_all",
-        "name": "Deep Integrity Audit",
-        "description": "Runs multi-signal fraud, duplicate identity, and prompt injection analysis across resumes in the job pipeline.",
-        "icon": "ShieldAlert",
-        "default_params": {"recheck_existing": False},
-        "steps": [
-            {"name": "Queue Unscanned Resumes", "action": "queue_scans"},
-            {"name": "Run Integrity Models", "action": "execute_scans"},
-            {"name": "Tag Suspicious Applications", "action": "tag_suspicious"},
-        ],
-    },
-    {
-        "id": "screening_campaign",
-        "name": "Screening Campaign",
-        "description": "Batch generates AI screening interview sessions and emails invites to all shortlisted candidates.",
-        "icon": "Send",
-        "default_params": {"max_candidates": 20},
-        "steps": [
-            {"name": "Identify Shortlisted", "action": "find_candidates"},
-            {"name": "Generate Sessions", "action": "create_sessions"},
-            {"name": "Dispatch Invitations", "action": "send_emails"},
-        ],
-    },
-]
+@router.delete("/candidates/{candidate_id}/erase")
+def erase_candidate(
+    candidate_id: str,
+    scope: str = Query("memory", pattern="^(memory|all)$"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """HR admin only. scope=memory removes the candidate from every agent
+    memory store (episodic, semantic, graph). scope=all also deletes their
+    recruitment records and stored files. Returns counts per store."""
+    from ..services import memory_governance
+
+    rs.require_permission(user, rs.ACTION_MANAGE_USERS)
+    try:
+        return memory_governance.erase_candidate(db, candidate_id, scope=scope)
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+class PurgeMemoryIn(BaseModel):
+    days: int = Field(..., ge=1, le=3650)
+
+
+@router.post("/governance/purge-memory")
+def purge_memory(body: PurgeMemoryIn, user: User = Depends(get_current_user)):
+    """HR admin only. Deletes episodic memory older than `days`."""
+    from ..services import memory_governance
+
+    rs.require_permission(user, rs.ACTION_MANAGE_USERS)
+    return memory_governance.purge_memory_older_than(body.days)
+
+
+# ── Workflows ────────────────────────────────────────────────────────────
+# Engine, templates and step logic: services/workflow_engine.py.
+
+from ..services import workflow_engine as wf
 
 
 @router.get("/workflows/templates")
 def list_workflow_templates(user: User = Depends(get_current_user)):
-    return {"templates": WORKFLOW_TEMPLATES}
+    return {"templates": wf.WORKFLOW_TEMPLATES}
+
+
+def _get_run(db: Session, user: User, run_id: str) -> models.WorkflowRun:
+    run = db.get(models.WorkflowRun, run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="Workflow run not found.")
+    if run.job_id:
+        rs.get_job_for_user(db, user, run.job_id, rs.ACTION_VIEW)
+    return run
 
 
 @router.get("/workflows/runs")
@@ -2010,34 +2010,18 @@ def list_workflow_runs(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    rs.require_permission(user, rs.ACTION_VIEW)
     q = db.query(models.WorkflowRun)
     if job_id:
+        rs.get_job_for_user(db, user, job_id, rs.ACTION_VIEW)
         q = q.filter(models.WorkflowRun.job_id == job_id)
     runs = q.order_by(models.WorkflowRun.created_at.desc()).limit(50).all()
-    out = []
-    for r in runs:
-        out.append({
-            "id": r.id,
-            "job_id": r.job_id,
-            "workflow_type": r.workflow_type,
-            "title": r.title,
-            "status": r.status,
-            "total_steps": r.total_steps,
-            "completed_steps": r.completed_steps,
-            "current_step_name": r.current_step_name,
-            "summary": r.summary,
-            "parameters": r.parameters or {},
-            "results": r.results or {},
-            "error": r.error,
-            "created_at": _iso(r.created_at),
-            "updated_at": _iso(r.updated_at),
-            "steps": [{
-                "id": s.id, "step_index": s.step_index, "name": s.name,
-                "action": s.action, "status": s.status, "error": s.error,
-                "started_at": _iso(s.started_at), "completed_at": _iso(s.completed_at),
-            } for s in r.steps],
-        })
-    return {"runs": out}
+    return {"runs": [wf.serialize_run(r) for r in runs]}
+
+
+@router.get("/workflows/runs/{run_id}")
+def get_workflow_run(run_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return wf.serialize_run(_get_run(db, user, run_id))
 
 
 class TriggerWorkflowIn(BaseModel):
@@ -2046,122 +2030,55 @@ class TriggerWorkflowIn(BaseModel):
     parameters: Dict[str, Any] = Field(default_factory=dict)
 
 
-@router.post("/workflows/runs")
+@router.post("/workflows/runs", status_code=202)
 def trigger_workflow_run(
     body: TriggerWorkflowIn,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """Execute a recruitment workflow run for a job."""
-    tmpl = next((t for t in WORKFLOW_TEMPLATES if t["id"] == body.template_id), None)
-    if not tmpl:
-        raise HTTPException(status_code=404, detail=f"Workflow template '{body.template_id}' not found.")
-
-    job = db.get(Role, body.job_id) if body.job_id else None
-
-    run_id = str(uuid.uuid4())
-    steps_data = tmpl["steps"]
-    run = models.WorkflowRun(
-        id=run_id,
-        job_id=body.job_id,
-        workflow_type=body.template_id,
-        title=f"{tmpl['name']} — {job.title if job else 'All Jobs'}",
-        status="running",
-        total_steps=len(steps_data),
-        completed_steps=0,
-        current_step_name=steps_data[0]["name"] if steps_data else None,
-        parameters=body.parameters,
-        triggered_by=user.id,
-    )
-    db.add(run)
-
-    step_objects = []
-    for idx, s in enumerate(steps_data):
-        ws = models.WorkflowStep(
-            id=str(uuid.uuid4()),
-            run_id=run_id,
-            step_index=idx,
-            name=s["name"],
-            action=s["action"],
-            status="pending",
-        )
-        db.add(ws)
-        step_objects.append(ws)
-
-    db.commit()
-
-    now = datetime.now(timezone.utc)
-    completed_count = 0
-    workflow_summary = ""
-    target_apps = db.query(Application)
-    if body.job_id:
-        target_apps = target_apps.filter(Application.job_id == body.job_id)
-    apps = target_apps.all()
-
+    """Creates a workflow run and queues it in the background. Poll
+    GET /workflows/runs/{id}; a run that reaches a recruiter approval step
+    stops in status "awaiting_approval" until POST .../approve."""
     try:
-        for ws in step_objects:
-            ws.status = "running"
-            ws.started_at = now
-            run.current_step_name = ws.name
-            db.commit()
-
-            if ws.action == "filter_candidates":
-                min_score = body.parameters.get("min_score", 70)
-                eligible = [a for a in apps if (a.match_score or 0) >= min_score]
-                ws.output_data = {"eligible_count": len(eligible), "total_candidates": len(apps)}
-            elif ws.action == "scan_resumes" or ws.action == "queue_scans":
-                unscanned = [a for a in apps if not a.fraud_scan_id]
-                ws.output_data = {"scanned_count": len(apps) - len(unscanned), "queued_count": len(unscanned)}
-            elif ws.action == "transition_shortlisted":
-                min_score = body.parameters.get("min_score", 70)
-                shortlisted = 0
-                for a in apps:
-                    if (a.match_score or 0) >= min_score:
-                        try:
-                            if a.stage == "PROCESSING":
-                                rs.transition_stage(db, a, "APPLIED", actor_type=rs.ACTOR_AI, reason="Processed by workflow")
-                            if a.stage == "APPLIED":
-                                rs.transition_stage(db, a, "SHORTLISTED", actor_type=rs.ACTOR_HR, actor_user=user, reason="Workflow auto-shortlist")
-                                shortlisted += 1
-                        except Exception:
-                            pass
-                ws.output_data = {"shortlisted_count": shortlisted}
-                workflow_summary = f"Processed {len(apps)} candidates, shortlisted {shortlisted} candidates with match score >= {min_score}%."
-            elif ws.action == "create_sessions" or ws.action == "send_emails":
-                shortlisted_apps = [a for a in apps if a.stage == "SHORTLISTED" and not a.screening_session_id]
-                ws.output_data = {"invites_prepared": len(shortlisted_apps)}
-                workflow_summary = f"Screening campaign prepared for {len(shortlisted_apps)} shortlisted candidates."
-            else:
-                ws.output_data = {"status": "ok"}
-
-            ws.status = "completed"
-            ws.completed_at = datetime.now(timezone.utc)
-            completed_count += 1
-            run.completed_steps = completed_count
-            db.commit()
-
-        run.status = "completed"
-        run.summary = workflow_summary or f"Workflow '{tmpl['name']}' completed successfully."
-        run.results = {"total_processed": len(apps), "completed_steps": completed_count}
-    except Exception as exc:
-        run.status = "failed"
-        run.error = str(exc)
-        logger.error("[recruitment] workflow run %s failed: %s", run_id, exc)
-
-    db.commit()
+        run = wf.create_run(db, user, body.template_id, body.job_id, body.parameters)
+    except wf.WorkflowError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    wf.dispatch_run(run.id)
     db.refresh(run)
-
-    return {
-        "id": run.id,
-        "workflow_type": run.workflow_type,
-        "title": run.title,
-        "status": run.status,
-        "total_steps": run.total_steps,
-        "completed_steps": run.completed_steps,
-        "summary": run.summary,
-        "results": run.results,
-        "error": run.error,
-        "created_at": _iso(run.created_at),
-    }
+    return wf.serialize_run(run)
 
 
+class ApproveWorkflowIn(BaseModel):
+    approved: bool = True
+    note: Optional[str] = Field(None, max_length=500)
+
+
+@router.post("/workflows/runs/{run_id}/approve")
+def approve_workflow_run(
+    run_id: str, body: ApproveWorkflowIn = ApproveWorkflowIn(),
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    """Recruiter decision at an approval step: approve continues the run in
+    this recruiter's name; reject cancels it."""
+    run = _get_run(db, user, run_id)
+    try:
+        run = wf.approve_run(db, run, user, body.approved, body.note)
+    except wf.WorkflowError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    if body.approved:
+        wf.dispatch_run(run.id)
+        db.refresh(run)
+    return wf.serialize_run(run)
+
+
+@router.post("/workflows/runs/{run_id}/resume")
+def resume_workflow_run(run_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Restarts a failed or interrupted run from its first unfinished step."""
+    run = _get_run(db, user, run_id)
+    try:
+        run = wf.resume_run(db, run, user)
+    except wf.WorkflowError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    wf.dispatch_run(run.id)
+    db.refresh(run)
+    return wf.serialize_run(run)

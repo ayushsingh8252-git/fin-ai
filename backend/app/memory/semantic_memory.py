@@ -43,7 +43,10 @@ def store_fact(entity_id: str, agent_type: str, fact_text: str, metadata: Option
         return False
 
 
-def retrieve_facts(query_text: str, entity_id: Optional[str] = None, top_k: int = 5) -> list[dict]:
+def retrieve_facts(query_text: str, entity_id: Optional[str] = None, top_k: int = 5, entity_ids: Optional[list] = None) -> list[dict]:
+    """Facts closest in meaning to query_text. `entity_ids` (all of a
+    person's memory keys, see memory.identity.subject_aliases) takes
+    precedence over a single `entity_id`."""
     try:
         index = get_pinecone_index()
         model = get_embedding_model()
@@ -55,7 +58,9 @@ def retrieve_facts(query_text: str, entity_id: Optional[str] = None, top_k: int 
             "include_metadata": True,
             "namespace": settings.PINECONE_MEMORY_NAMESPACE,
         }
-        if entity_id:
+        if entity_ids:
+            query_kwargs["filter"] = {"entity_id": {"$in": list(entity_ids)}}
+        elif entity_id:
             query_kwargs["filter"] = {"entity_id": {"$eq": entity_id}}
 
         result = index.query(**query_kwargs)
@@ -69,3 +74,27 @@ def retrieve_facts(query_text: str, entity_id: Optional[str] = None, top_k: int 
     except Exception as e:
         print(f"[Semantic Memory Error]: Failed to retrieve facts for '{query_text[:40]}': {e}")
         return []
+
+
+def delete_facts_for_entities(entity_ids: list) -> int:
+    """Governance: removes every fact stored for any of these keys. Fact ids
+    are `fact_<entity_id>_<hash>`, so they are found by id prefix (serverless
+    Pinecone indexes cannot delete by metadata filter). Returns the number
+    deleted; -1 if Pinecone could not be reached."""
+    if not entity_ids:
+        return 0
+    try:
+        index = get_pinecone_index()
+        ns = settings.PINECONE_MEMORY_NAMESPACE
+        deleted = 0
+        for entity_id in entity_ids:
+            ids: list = []
+            for page in index.list(prefix=f"fact_{entity_id}_", namespace=ns):
+                ids.extend(page if isinstance(page, list) else [page])
+            for i in range(0, len(ids), 100):
+                index.delete(ids=ids[i:i + 100], namespace=ns)
+            deleted += len(ids)
+        return deleted
+    except Exception as e:
+        print(f"[Semantic Memory Error]: delete failed: {type(e).__name__}: {e}")
+        return -1

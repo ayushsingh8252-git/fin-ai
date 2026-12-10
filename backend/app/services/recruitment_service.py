@@ -181,6 +181,17 @@ def get_candidate_for_user(db: Session, user: User, candidate_id: str) -> Candid
 _GMAIL_DOMAINS = {"gmail.com", "googlemail.com"}
 
 
+def fraud_content_type(path: Optional[str]) -> Optional[str]:
+    """The fraud scanner's content type for a stored resume: "pdf", "image",
+    or None for formats it cannot forensically inspect (DOCX)."""
+    ext = os.path.splitext(path or "")[1].lower()
+    if ext == ".pdf":
+        return "pdf"
+    if ext in (".png", ".jpg", ".jpeg"):
+        return "image"
+    return None
+
+
 def normalize_email(email: Optional[str]) -> Optional[str]:
     if not email or "@" not in email:
         return None
@@ -775,10 +786,10 @@ def _process_claimed_upload(db: Session, upload: ResumeUpload) -> Dict[str, Any]
     db.commit()  # end the read transaction; the LLM calls below can take a while
 
     # ── Existing AI: parse the resume. No DB transaction is open here. ──
-    fields = hiring_service.parse_resume_pdf(filename, path, trace_id=trace_id)
+    fields = hiring_service.parse_resume_pdf(filename, path, trace_id=trace_id)  # handles PDF, DOCX and images
     if not (fields.get("resume_text") or "").strip():
         raise NonRetryableResumeError(
-            "No readable text could be extracted from this PDF. It may be a scan or corrupted."
+            "No readable text could be extracted from this resume, even with OCR. It may be blank, very low quality or corrupted."
         )
 
     email_key = normalize_email(fields.get("email"))
@@ -979,3 +990,46 @@ def _apply_candidate_fields(row: Candidate, fields, email_key, name_key, phone_k
     # _store_candidate_resume once the candidate id is known.
     row.resume_file_path = upload.stored_path
     row.resume_filename = upload.original_filename
+
+
+def create_screening_invite(
+    db: Session, app: Application, *, actor_type: str, actor_user_id: Optional[str], jd_text: Optional[str] = None
+) -> Dict[str, Any]:
+    """Creates a ScreeningSession for this application, links it, emails the
+    candidate the interview link and records the activity. Shared by the
+    single-invite endpoint and the Screening Campaign workflow. Raises
+    ValueError with a user-facing message when an invite cannot be made."""
+    from .. import models
+    from ..config import settings
+    from .email_service import send_invite_email
+
+    cand = db.get(Candidate, app.candidate_id)
+    if not cand or not cand.email:
+        raise ValueError("This candidate has no email address for the invite.")
+    if app.screening_session_id:
+        existing = db.get(models.ScreeningSession, app.screening_session_id)
+        if existing and existing.status != "completed":
+            raise ValueError("A screening session is already in progress for this application.")
+    job = db.get(Role, app.job_id)
+    if not job:
+        raise ValueError("Job not found.")
+
+    session_id = str(uuid.uuid4())
+    db.add(models.ScreeningSession(
+        id=session_id, email=cand.email, role_title=job.title,
+        jd_text=jd_text or job.jd_text or "", status="invited",
+    ))
+    app.screening_session_id = session_id
+    db.commit()
+
+    interview_link = f"{settings.FRONTEND_BASE_URL.rstrip('/')}/screening-agent/session/{session_id}"
+    sent = send_invite_email(cand.email, job.title, interview_link)
+    record_activity(
+        db, candidate_id=cand.id, application_id=app.id, job_id=app.job_id,
+        event_type="candidate.screening_invited", actor_type=actor_type, actor_user_id=actor_user_id,
+        summary=f"Screening invite {'sent' if sent else 'created (email failed)'} to {cand.email}",
+        payload={"session_id": session_id, "email_sent": sent, "interview_link": interview_link},
+        dedupe_key=f"screening_invite:{session_id}",
+    )
+    db.commit()
+    return {"session_id": session_id, "interview_link": interview_link, "email_sent": sent, "email": cand.email}
