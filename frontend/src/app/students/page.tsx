@@ -11,11 +11,11 @@ import ApplicationsBoard from "./_components/ApplicationsBoard";
 import { addMock, useApplications } from "./_components/applications";
 import ReportView from "./_components/ReportView";
 import { createReport } from "./_components/useReportStream";
-import { BrandMark } from "@/components/BrandMark";
 import { AudienceSwitch } from "@/components/layout/AudienceSwitch";
 import { getApiBaseUrl } from "@/lib/apiConfig";
 import { cn } from "@/lib/utils";
 import InterviewRoom from "@/app/(products)/screening-agent/_components/InterviewRoom";
+import Clouds from "@/components/landing/Clouds";
 
 const API_URL = getApiBaseUrl();
 const MAX_RESUME_MB = 10;
@@ -49,7 +49,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 const inputCls =
-  "w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100";
+  "w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-100";
 
 /** useSearchParams needs a Suspense boundary for static rendering. */
 export default function StudentsPage() {
@@ -189,21 +189,24 @@ function StudentsPageInner() {
   };
 
   return (
-    <div className="min-h-screen text-zinc-900">
+    <div className="min-h-screen overflow-x-clip text-zinc-900">
       <header className="sticky top-3 z-40 px-3">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 rounded-full bg-[rgba(255,253,249,0.82)] pl-4 pr-2 shadow-[inset_0_0_0_1px_var(--fin-line-2),0_10px_30px_-12px_rgba(58,48,30,0.25)] backdrop-blur-xl">
           <Link href="/" className="flex items-center gap-2">
-            <BrandMark variant="dark" />
-            <span className="hidden font-serif text-[1.35rem] font-medium tracking-tight sm:inline">Fin AI</span>
+            <span className="font-serif text-[1.6rem] font-medium leading-none tracking-tight text-zinc-900">Fin AI</span>
           </Link>
           <AudienceSwitch />
         </div>
       </header>
 
-      <section className="fin-sky -mt-[4.25rem] pb-12 pt-28">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6">
+      <section className="fin-sky -mt-[4.25rem] overflow-hidden pb-20 pt-28">
+        <Clouds />
+        <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
           <div className="fin-glass p-7 md:p-10">
-            <span className="fin-eyebrow fin-live">For students · free · no sign-in</span>
+            <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-zinc-900 px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.12em] text-zinc-200 shadow-[0_8px_24px_-10px_rgba(85,54,196,0.6)]">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> A team of AI helpers · one report
+            </span>
+            <span className="fin-eyebrow fin-live flex">For students · free · no sign-in</span>
             <h1 className="fin-title mt-3 text-[clamp(2.3rem,5.5vw,3.9rem)]">
               Get <span className="fin-mark">interview-ready</span> for <em>the job you want.</em>
             </h1>
@@ -215,7 +218,7 @@ function StudentsPageInner() {
             <div className="mt-5 flex flex-wrap gap-2 text-[12px] text-zinc-600">
               {["Tailored resume (PDF & Word)", "HR contacts", "3 emails + 3 LinkedIn notes", "Mock interview coaching", "Application tracker"].map((t) => (
                 <span key={t} className="inline-flex items-center gap-1 rounded-full bg-white/80 px-3 py-1 shadow-[inset_0_0_0_1px_var(--fin-line)]">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> {t}
+                  <CheckCircle2 className="h-3.5 w-3.5 text-violet-600" /> {t}
                 </span>
               ))}
             </div>
@@ -225,7 +228,7 @@ function StudentsPageInner() {
 
       <main className="mx-auto max-w-5xl px-4 pb-14 sm:px-6">
         {/* Step 1 — target job */}
-        <section className="fin-card relative z-10 -mt-4 overflow-hidden">
+        <section className="fin-card relative z-10 -mt-8 overflow-hidden">
           <div className="flex items-center gap-3 border-b border-zinc-100 px-6 py-4">
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-zinc-900 font-mono text-[11px] text-white shadow-[inset_0_-2px_0_var(--fin-gold)]">01</span>
             <h2 className="font-serif text-[1.45rem] font-medium leading-none">Your resume and the job</h2>
@@ -240,7 +243,7 @@ function StudentsPageInner() {
                     type="file"
                     accept="application/pdf,.pdf"
                     onChange={(e) => onResume(e.target.files?.[0])}
-                    className="w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-700"
+                    className="w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-violet-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-violet-700"
                   />
                 </div>
                 {resumeFile && <span className="mt-1 block text-[11px] text-emerald-600">{resumeFile.name}</span>}
@@ -415,7 +418,7 @@ function StudentsPageInner() {
               </div>
             ) : (
               <div className="fin-card p-8 text-center">
-                <p className="font-serif text-[1.7rem] font-medium text-zinc-900">Your report for <em className="text-blue-600">this job</em></p>
+                <p className="font-serif text-[1.7rem] font-medium text-zinc-900">Your report for <em className="text-[var(--fin-accent)]">this job</em></p>
                 <p className="mx-auto mt-1 max-w-lg text-xs text-zinc-500">
                   Resume review · tailored resume (PDF &amp; Word) · likely interview questions with answers · resources for
                   missing skills · company insights. Takes about a minute — sections appear as they&rsquo;re ready.

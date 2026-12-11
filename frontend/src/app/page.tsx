@@ -8,12 +8,12 @@ import { reopenCookieConsent } from "@/components/CookieConsent";
 import { AudienceSwitch } from "@/components/layout/AudienceSwitch";
 import Capabilities from "@/components/landing/Capabilities";
 import CtaBand from "@/components/landing/CtaBand";
-import Faq from "@/components/landing/Faq";
 import PhoneMockup from "@/components/landing/PhoneMockup";
-import WebShowcase from "@/components/landing/WebShowcase";
+import AgentMesh from "@/components/landing/AgentMesh";
+import Clouds from "@/components/landing/Clouds";
 
-/* Landing page — deliberately short: hero → the two workspaces side by side →
-   the product on the big screen → FAQ → closing call to action. Visitors skim,
+/* Landing page — deliberately short: hero → the step-by-step agent walkthrough →
+   the agents talking to each other → closing call to action. Visitors skim,
    so every section carries one idea and one button. */
 
 function LinkedinIcon({ className }: { className?: string }) {
@@ -26,8 +26,7 @@ function LinkedinIcon({ className }: { className?: string }) {
 
 const NAV_LINKS = [
   { label: "Capabilities", href: "#capabilities" },
-  { label: "On the web", href: "#web" },
-  { label: "FAQ", href: "#faq" },
+  { label: "Agents", href: "#web" },
 ];
 
 function SectionHeader({ badge, title, subtitle }: { badge: string; title: React.ReactNode; subtitle?: string }) {
@@ -52,7 +51,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[var(--fin-bg)] text-zinc-900 selection:bg-blue-500/20">
+    <div className="relative min-h-screen overflow-x-clip bg-[var(--fin-bg)] text-zinc-900 selection:bg-blue-500/20">
       {/* ─── NAVIGATION — floating pill ─── */}
       <nav className="fixed left-0 right-0 top-3 z-40 px-3">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 rounded-full bg-[rgba(255,253,249,0.82)] pl-5 pr-2 shadow-[inset_0_0_0_1px_var(--fin-line-2),0_10px_30px_-12px_rgba(58,48,30,0.28)] backdrop-blur-xl">
@@ -106,9 +105,13 @@ export default function LandingPage() {
       </nav>
 
       {/* ─── HERO ─── */}
-      <section id="platform" className="fin-sky relative z-10 overflow-hidden pb-16 pt-28 md:pb-24 md:pt-32">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-6 lg:grid-cols-[1fr_340px]">
+      <section id="platform" className="fin-sky relative z-10 overflow-hidden pb-24 pt-28 md:pb-36 md:pt-32">
+        <Clouds />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-6 lg:grid-cols-[1fr_340px]">
           <div className="fin-glass p-7 md:p-10">
+            <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-zinc-900 px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.12em] text-zinc-200 shadow-[0_8px_24px_-10px_rgba(85,54,196,0.6)]">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> Multi-agent AI · for students &amp; HR
+            </span>
             <p className="text-[clamp(1.05rem,2.2vw,1.4rem)] font-medium leading-snug text-zinc-900">
               The <span className="fin-mark text-[1.15em]">AI copilot</span> for hiring teams and job seekers
             </p>
@@ -153,39 +156,32 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ─── CAPABILITIES — both workspaces, side by side ─── */}
-      <section id="capabilities" className="relative z-10 py-24">
-        <div className="mx-auto max-w-6xl px-6">
-          <SectionHeader
-            badge="Platform Capabilities"
-            title={<>Two workspaces. <em>One platform.</em></>}
-            subtitle="Everything for running hiring — and everything for getting hired."
-          />
-          <Capabilities />
+      {/* ─── CAPABILITIES — two pinned, scroll-driven walkthroughs: HR first, then students ─── */}
+      <section id="capabilities" className="relative z-10 py-16 md:py-0">
+        <Capabilities only="hr" eyebrow="Platform Capabilities · For HR teams" title={<>From one line <em>to a shortlist.</em></>} />
+        <div className="mx-auto hidden h-[45vh] max-w-6xl flex-col items-center justify-center px-6 text-center md:flex">
+          <span className="fin-eyebrow">That&rsquo;s hiring. Now the other side.</span>
+          <p className="fin-title mt-3 text-[clamp(2rem,4vw,3rem)]">And for <em>students&hellip;</em></p>
+          <span className="mt-4 h-10 w-px bg-gradient-to-b from-violet-500 to-transparent" />
         </div>
+        <div className="h-16 md:hidden" />
+        <Capabilities only="students" eyebrow="For students & job seekers" title={<>From job link <em>to interview-ready.</em></>} />
       </section>
 
       {/* ─── ON THE BIG SCREEN ─── */}
-      <section id="web" className="relative z-10 pb-24">
-        <div className="mx-auto max-w-6xl px-6">
+      <section id="web" className="relative z-10 pb-24 pt-8">
+        <div className="mx-auto max-w-7xl px-6">
           <SectionHeader
-            badge="On the big screen"
-            title={<>Your whole job search, <em>on the web.</em></>}
-            subtitle="Report, recruiter, outreach and tracking — one page, nothing to install."
+            badge="Under the hood"
+            title={<>Meet your <em>AI team.</em></>}
+            subtitle="Behind every click is a small team of AI helpers. Each does one job, then hands its work on — watch them build the result live."
           />
           <div className="mt-10">
-            <WebShowcase />
+            <AgentMesh />
           </div>
         </div>
       </section>
 
-      {/* ─── FAQ ─── */}
-      <section id="faq" className="relative z-10 pb-24">
-        <div className="mx-auto max-w-6xl px-6">
-          <SectionHeader badge="FAQ" title={<>Good <em>to know.</em></>} />
-          <Faq />
-        </div>
-      </section>
 
       <CtaBand />
       <SiteFooter />

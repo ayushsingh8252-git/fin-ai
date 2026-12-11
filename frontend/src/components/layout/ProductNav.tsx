@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import { BriefcaseBusiness, ChevronDown, LogOut, Radar } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
-import { BrandMark } from "@/components/BrandMark";
 import { AudienceSwitch } from "./AudienceSwitch";
 import { ProductMenu } from "./ProductMenu";
 import { isActivePath } from "./products";
@@ -33,8 +32,7 @@ export function ProductNav() {
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 rounded-full bg-[rgba(255,253,249,0.82)] pl-4 pr-2 shadow-[inset_0_0_0_1px_var(--fin-line-2),0_10px_30px_-12px_rgba(58,48,30,0.25)] backdrop-blur-xl">
         <div className="flex min-w-0 items-center gap-4">
           <Link href="/" className="flex shrink-0 items-center gap-2">
-            <BrandMark variant="dark" />
-            <span className="hidden font-serif text-[1.35rem] font-medium tracking-tight text-zinc-900 sm:inline">Fin AI</span>
+            <span className="font-serif text-[1.6rem] font-medium leading-none tracking-tight text-zinc-900">Fin AI</span>
           </Link>
           <nav aria-label="Primary" className="flex items-center gap-1">
             {PRIMARY.map(({ href, label, icon: Icon }) => {

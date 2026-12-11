@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowRight, Radar } from "lucide-react";
 import { PRODUCT_GROUPS } from "@/components/layout/products";
+import Clouds from "@/components/landing/Clouds";
 
 export const metadata: Metadata = {
   title: "For HR — Fin AI",
@@ -18,11 +19,15 @@ export default function HrHubPage() {
   const moduleCount = PRODUCT_GROUPS.reduce((n, g) => n + g.items.length, 0);
 
   return (
-    <main className="min-h-[calc(100vh-4rem)]">
-      <section className="fin-sky -mt-[4.25rem] pb-14 pt-28">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+    <main className="min-h-[calc(100vh-4rem)] overflow-x-clip">
+      <section className="fin-sky -mt-[4.25rem] overflow-hidden pb-24 pt-28">
+        <Clouds />
+        <div className="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="fin-glass max-w-3xl p-7 md:p-10">
-            <span className="fin-eyebrow fin-live">For HR · {moduleCount} modules · free to try</span>
+            <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-zinc-900 px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.12em] text-zinc-200 shadow-[0_8px_24px_-10px_rgba(85,54,196,0.6)]">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> Multi-agent hiring
+            </span>
+            <span className="fin-eyebrow fin-live flex">For HR · {moduleCount} modules · free to try</span>
             <h1 className="fin-title mt-3 text-[clamp(2.4rem,5.5vw,4rem)]">
               Your whole hiring desk, <em>in one place.</em>
             </h1>
@@ -41,19 +46,19 @@ export default function HrHubPage() {
       <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:px-8">
         <Link
           href={FEATURED_HREF}
-          className="fin-card group relative z-10 -mt-6 flex flex-col gap-4 p-6 transition hover:-translate-y-0.5 sm:flex-row sm:items-center"
+          className="fin-dark group relative z-10 -mt-10 flex flex-col gap-4 p-6 transition hover:-translate-y-0.5 sm:flex-row sm:items-center"
         >
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-zinc-900 text-white shadow-[inset_0_-2px_0_var(--fin-gold)]">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-violet-600 text-white shadow-[0_0_30px_-6px_rgba(139,92,246,0.9)]">
             <Radar className="h-5 w-5" />
           </span>
           <span className="flex-1">
-            <span className="fin-eyebrow">Start here</span>
-            <span className="mt-0.5 block font-serif text-2xl font-medium text-zinc-900">HR Command Center</span>
-            <span className="block text-sm text-zinc-600">
+            <span className="fin-eyebrow !text-violet-300/80">Start here</span>
+            <span className="mt-0.5 block font-serif text-2xl font-medium text-white">HR Command Center</span>
+            <span className="block text-sm text-zinc-400">
               Type a task like &ldquo;screen these resumes for a backend role&rdquo; — the AI plans it and runs the right modules.
             </span>
           </span>
-          <span className="fin-pill">Open <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
+          <span className="fin-pill !bg-white !text-zinc-900">Open <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
         </Link>
 
         <div className="mt-12 space-y-10">
@@ -66,16 +71,16 @@ export default function HrHubPage() {
                   <Link
                     key={href}
                     href={href}
-                    className="group flex items-start gap-3 rounded-[22px] bg-white p-4 shadow-[inset_0_0_0_1px_var(--fin-line)] transition hover:-translate-y-0.5 hover:shadow-[inset_0_0_0_1px_var(--fin-line-2),var(--fin-shadow)]"
+                    className="fin-ai-card group flex items-start gap-3 p-4"
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-600 transition group-hover:bg-zinc-900 group-hover:text-white">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-600 transition group-hover:bg-violet-600 group-hover:text-white group-hover:shadow-[0_0_24px_-6px_rgba(139,92,246,0.8)]">
                       <Icon className="h-[18px] w-[18px]" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[15px] font-semibold text-zinc-900">{label}</span>
                       <span className="block text-[13px] text-zinc-500">{description}</span>
                     </span>
-                    <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-zinc-300 transition group-hover:translate-x-0.5 group-hover:text-zinc-700" />
+                    <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-zinc-300 transition group-hover:translate-x-0.5 group-hover:text-violet-600" />
                   </Link>
                 ))}
               </div>
