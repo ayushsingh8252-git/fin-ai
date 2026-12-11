@@ -50,7 +50,18 @@ How P1 behaves (and what it needs):
 
 ## P2: Intelligence layer
 
-#29 feedback learning · #23 recruiter memory · #24 company policy in hiring prompts · #13 copilot across the whole pipeline · #15 LLM-written emails approved by a recruiter · #16 finding open interview slots · #35/#36 temporal facts and consolidation · #37 hybrid retrieval for candidate memory · #38 per-agent memory permissions · #1 specialist agent roles on the existing planner
+| # | Item | Change |
+|---|---|---|
+| 29 | Learning from decisions | `GET /recruitment/jobs/{id}/calibration` measures how well each score predicted the team's HR decisions (AUC, agreement, decisions that went against the resume score, reject reasons) and suggests ranking weights. A suggestion only: the ranking view's "Use these weights" fills the inputs, and nothing changes until Save |
+| 23 | Recruiter memory | Stated preferences per recruiter (optionally per job; only the owner sees them) plus habits derived from their own decisions. Used as context for the copilot and email drafts, never to score a candidate |
+| 24 | Company policy in hiring prompts | Hiring rules from the uploaded policy corpus are added to the JD generator, decision summary and copilot prompts as P1, P2... with document and page. With no hiring policy uploaded, prompts say so |
+| 13 | Copilot | "Ask copilot" drawer on every recruitment page; scope follows the page (candidate / job / whole pipeline). Answers cite numbered context items; invented citations are dropped and an uncited answer is flagged |
+| 15 | AI emails, sent by a person | The AI drafts next-round, rejection, follow-up, offer-note or custom emails; they are held as drafts until a recruiter edits and approves them. Sent or failed is recorded on the timeline. Rejection drafts never state the internal reason |
+| 16 | Open interview slots | Google Calendar free/busy for the interviewers, weekdays 9:00 to 18:00 in the recruiter's time zone. When Google is not connected it says so and suggests no times; calendars it could not read are listed |
+| 35/36 | Temporal facts + consolidation | Facts record `observed_at`; a newer fact about the same attribute (or the same wording) marks older ones superseded instead of deleting them. Retrieval returns current facts, and `as_of=` returns what was known on a date |
+| 37 | Hybrid candidate-memory search | Semantic facts (Pinecone) + BM25 over stored session summaries and transcripts, merged with reciprocal rank fusion; still answers from keywords when Pinecone is down |
+| 38 | Per-agent memory permissions | One policy table (`memory/permissions.py`): for example, the interviewer agent sees earlier interview and phone-screen summaries but not transcripts, the fraud agent gets no interview content, and the students demo and any unlisted agent get nothing |
+| 1 | Specialist agent roles | Command Center requests go to a screener, scheduler, outreach or research specialist, each limited to its own tools (keyword router, no extra LLM call). Mixed requests go to the generalist; the role can also be picked by hand |
 
 ## Skipped or postponed
 
@@ -63,4 +74,4 @@ How P1 behaves (and what it needs):
 |---|---|---|
 | P0 | done: 16 new tests; full suite = baseline (5 failures that already failed before P0, 0 new) | see git log |
 | P1 | done: 18 new tests; full suite = baseline (no new failures) | see git log |
-| P2 | pending | — |
+| P2 | done: 26 new tests; full suite = baseline (no new failures) | see git log |

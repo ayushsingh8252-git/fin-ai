@@ -7,6 +7,7 @@ this raises instead of returning a template that looks AI-written.
 """
 from typing import Any, Dict, List, Optional
 
+from . import hiring_policy
 from .llm_service import generate_json_resilient as generate_json
 
 JD_SYSTEM_INSTRUCTION = """You write clear, inclusive, job-related job descriptions for recruiters.
@@ -23,7 +24,8 @@ Return ONLY a JSON object with this exact shape:
   "qualifications": ["<qualification>", "..."],
   "jd_text": "<the full job description as plain text with headings: Overview, Responsibilities, Requirements, Nice to have>"
 }
-4-8 responsibilities, 3-8 must-have skills, 0-6 preferred skills."""
+4-8 responsibilities, 3-8 must-have skills, 0-6 preferred skills.
+Skills are short names of 1-3 words (e.g. "Python", "PostgreSQL", "REST APIs"), never sentences; put longer requirements in qualifications."""
 
 
 class JDGenerationError(Exception):
@@ -60,6 +62,9 @@ def generate_job_description(
         brief.append(f"Skills the recruiter requires: {', '.join(must_have_skills)}")
     if notes:
         brief.append(f"Recruiter notes:\n{notes.strip()}")
+    # #24: the company's own uploaded hiring policy, so the draft follows it.
+    policies = hiring_policy.hiring_policies(extra_terms=[title, department or ""], limit=5)
+    brief.append(hiring_policy.prompt_block(policies))
     try:
         result = generate_json("\n".join(brief), JD_SYSTEM_INSTRUCTION)
     except Exception as e:
@@ -86,4 +91,5 @@ def generate_job_description(
         "qualifications": _clean_list(result.get("qualifications"), 8),
         "jd_text": str(result["jd_text"]).strip()[:20000],
         "generated_by": "ai",
+        "policy_refs": policies,
     }

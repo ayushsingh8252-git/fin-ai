@@ -16,6 +16,7 @@ import { ProductMenu } from "@/components/layout/ProductMenu";
 import { AudienceSwitch } from "@/components/layout/AudienceSwitch";
 import { TryFreeBanner } from "@/components/TryFreeBanner";
 import { TalentBrandMarkSvg } from "./indicators";
+import { CopilotDrawer } from "./CopilotDrawer";
 import { cn } from "@/lib/utils";
 
 const ROLE_LABEL: Record<UserRole, string> = {
@@ -305,6 +306,7 @@ function ShellContent({ children }: { children: React.ReactNode }) {
           <RecruitmentContext.Provider value={value}>
             <div className="mb-6"><TryFreeBanner /></div>
             {children}
+            <CopilotDrawer />
           </RecruitmentContext.Provider>
         )}
       </main>

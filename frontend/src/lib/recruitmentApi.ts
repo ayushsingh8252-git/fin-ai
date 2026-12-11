@@ -671,6 +671,8 @@ export interface ConsistencyFinding {
 
 export interface DecisionSummary {
   application_id: string;
+  /** Company hiring rules given to the AI as context (roadmap #24). */
+  policy_refs?: { id: string; text: string; document: string | null; page: number | null }[];
   generated_by: "ai" | "rules" | "none";
   headline: string;
   strengths: { point: string; evidence: string[] }[];
@@ -1130,3 +1132,104 @@ export const sendPresenceHeartbeat = () =>
   request<{ success: boolean }>(`/analytics/presence/heartbeat`, { method: "POST" });
 
 
+
+// ─── P2: intelligence layer (backend/app/api/recruitment_intel.py) ───────
+
+export interface SignalCalibration {
+  signal: "resume_match" | "interview" | "assessment";
+  decisions: number;
+  advanced: number;
+  rejected: number;
+  status: "computed" | "insufficient_data";
+  reason?: string;
+  auc?: number;
+  agreement_rate?: number;
+  avg_advanced?: number;
+  avg_rejected?: number;
+}
+
+export interface JobCalibration {
+  job_id: string;
+  decisions: number;
+  advanced: number;
+  rejected: number;
+  signals: Record<string, SignalCalibration>;
+  current_weights: { resume_match: number; interview: number; assessment: number };
+  suggestion: { weights: { resume_match: number; interview: number; assessment: number } | null; reason: string } | null;
+  overrides: { application_id: string; kind: string; match_score: number; to: string; reason_code: string | null; decided_at: string | null }[];
+  reject_reasons: Record<string, number>;
+}
+
+export const getJobCalibration = (jobId: string) => request<JobCalibration>(`/jobs/${jobId}/calibration`);
+
+export interface RecruiterPreference { id: string; text: string; job_id: string | null; created_at: string | null }
+
+export const listMyPreferences = (jobId?: string) =>
+  request<{ preferences: RecruiterPreference[] }>(`/me/preferences${qs({ job_id: jobId })}`);
+export const addMyPreference = (text: string, jobId?: string) =>
+  request<RecruiterPreference>(`/me/preferences`, { method: "POST", body: JSON.stringify({ text, job_id: jobId || null }) });
+export const deleteMyPreference = (id: string) =>
+  request<{ deleted: string }>(`/me/preferences/${id}`, { method: "DELETE" });
+
+export interface CopilotAnswer {
+  scope: "candidate" | "job" | "pipeline";
+  question: string;
+  answer: string | null;
+  citations: string[];
+  grounded: boolean;
+  follow_ups: string[];
+  generated_by: "ai" | "none";
+  context: { id: string; source: string; text: string }[];
+  policy_refs: { id: string; text: string; document: string | null; page: number | null }[];
+  used_recruiter_preferences: boolean;
+  error?: string;
+}
+
+export const askCopilot = (question: string, scope: { jobId?: string; applicationId?: string }) =>
+  request<CopilotAnswer>(`/copilot`, {
+    method: "POST",
+    body: JSON.stringify({ question, job_id: scope.jobId || null, application_id: scope.applicationId || null }),
+  }, 90_000);
+
+export type EmailDraftKind = "next_round" | "rejection" | "follow_up" | "offer_note" | "custom";
+
+export interface EmailDraft {
+  id: string;
+  application_id: string;
+  kind: EmailDraftKind;
+  to_email: string | null;
+  subject: string;
+  body: string;
+  status: "draft" | "sent" | "failed" | "discarded";
+  error: string | null;
+  created_by: string | null;
+  approved_by: string | null;
+  sent_at: string | null;
+  created_at: string | null;
+}
+
+export const listEmailDrafts = (applicationId: string) =>
+  request<{ drafts: EmailDraft[]; kinds: EmailDraftKind[] }>(`/applications/${applicationId}/email-drafts`);
+export const createEmailDraft = (applicationId: string, kind: EmailDraftKind, instructions?: string) =>
+  request<EmailDraft>(`/applications/${applicationId}/email-drafts`, {
+    method: "POST", body: JSON.stringify({ kind, instructions: instructions || null }),
+  }, 90_000);
+export const editEmailDraft = (id: string, patch: { subject?: string; body?: string }) =>
+  request<EmailDraft>(`/email-drafts/${id}`, { method: "PUT", body: JSON.stringify(patch) });
+export const sendEmailDraft = (id: string) => request<EmailDraft>(`/email-drafts/${id}/send`, { method: "POST" });
+export const discardEmailDraft = (id: string) => request<EmailDraft>(`/email-drafts/${id}/discard`, { method: "POST" });
+
+export interface OpenSlots {
+  status: "ok" | "partial" | "not_connected" | "error";
+  reason?: string;
+  slots: { start: string; end: string }[];
+  checked?: string[];
+  unchecked?: string[];
+  note?: string | null;
+}
+
+export const findInterviewSlots = (emails: string[], opts: { days?: number; duration?: number } = {}) =>
+  request<OpenSlots>(`/interview-slots${qs({
+    emails: emails.join(","), days: opts.days, duration: opts.duration,
+    tz_offset: -new Date().getTimezoneOffset(),
+  })}`, {}, 60_000);

@@ -757,7 +757,7 @@ export default function CandidateDetailPage() {
       {/* Content */}
       <div role="tabpanel">
         {activeTab === "evaluation" && <EvaluationTab data={data} canAnalyze={can("analyze")} onReload={reload} />}
-        {activeTab === "decision" && <DecisionTab applicationId={appId} canAnalyze={can("analyze")} />}
+        {activeTab === "decision" && <DecisionTab applicationId={appId} canAnalyze={can("analyze")} canDecide={can("decide")} />}
         {activeTab === "bgv" && (
           <BackgroundVerificationTab
             data={data}

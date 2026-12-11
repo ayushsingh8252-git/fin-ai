@@ -974,6 +974,45 @@ class AssessmentSubmission(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
+class RecruiterPreference(Base):
+    """Recruiter memory (services/recruiter_memory.py): preferences a
+    recruiter states explicitly ("prefer people who have shipped production
+    ML", "no relocation for this role"), optionally scoped to one job. Used as
+    context for the copilot and AI drafts; never used to score a candidate."""
+
+    __tablename__ = "recruiter_preferences"
+
+    id = Column(String, primary_key=True, index=True)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    job_id = Column(String, ForeignKey("roles.id"), nullable=True, index=True)
+    text = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class EmailDraft(Base):
+    """A candidate email written by the AI and held until a recruiter
+    approves it (services/email_drafts.py). Nothing is sent while status is
+    'draft'; `approved_by` is the person who pressed send."""
+
+    __tablename__ = "email_drafts"
+
+    id = Column(String, primary_key=True, index=True)
+    application_id = Column(String, ForeignKey("applications.id"), nullable=False, index=True)
+    candidate_id = Column(String, ForeignKey("candidates.id"), nullable=False, index=True)
+    job_id = Column(String, ForeignKey("roles.id"), nullable=False, index=True)
+    kind = Column(String, nullable=False)          # next_round | rejection | follow_up | offer_note | custom
+    to_email = Column(String, nullable=True)
+    subject = Column(String, nullable=False)
+    body = Column(Text, nullable=False)
+    status = Column(String, nullable=False, default="draft", index=True)  # draft | sent | failed | discarded
+    error = Column(Text, nullable=True)
+    created_by = Column(String, ForeignKey("users.id"), nullable=True)
+    approved_by = Column(String, ForeignKey("users.id"), nullable=True)
+    sent_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 class Offer(Base):
     """Formal job offer extended to a candidate for an application."""
 

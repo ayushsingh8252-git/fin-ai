@@ -54,8 +54,10 @@ def end_session(payload: EndSessionRequest):
 
 
 @router.get("/context/{subject_id}")
-def get_context(subject_id: str, role_title: Optional[str] = None, query: Optional[str] = None):
-    return orchestrator.get_context_for(subject_id, role_title, query)
+def get_context(subject_id: str, role_title: Optional[str] = None, query: Optional[str] = None,
+                agent_type: Optional[str] = None):
+    """`agent_type` returns only what that agent may read (memory/permissions.py)."""
+    return orchestrator.get_context_for(subject_id, role_title, query, agent_type=agent_type)
 
 
 @router.get("/health")

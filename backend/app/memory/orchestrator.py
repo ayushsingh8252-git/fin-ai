@@ -35,7 +35,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from . import episodic_memory, global_memory, graph_memory, identity, semantic_memory, working_memory
+from . import episodic_memory, global_memory, graph_memory, identity, permissions, semantic_memory, working_memory
 from .episodic_db import episodic_backend, episodic_db_available, postgres_available
 from ..services.cache import get_redis_client
 
@@ -119,12 +119,17 @@ def end_session(
     )
 
     if answer_summary:
-        semantic_memory.store_fact(
+        stored = semantic_memory.store_fact(
             entity_id=subject_id,
             agent_type=agent_type,
             fact_text=f"[{agent_type} session for {role_title or 'unspecified role'}] {answer_summary}",
             metadata={"session_id": session_id, "role_title": role_title or ""},
+            # #35: the latest summary per agent+role is the current one; older
+            # ones become history (superseded, still queryable with as_of).
+            attribute=f"{agent_type}_summary:{(role_title or 'unspecified').lower()}",
         )
+        if stored:
+            semantic_memory.consolidate_entity([subject_id])
 
     return {
         "session_id": session_id,
@@ -135,7 +140,8 @@ def end_session(
     }
 
 
-def get_context_for(subject_id: str, role_title: Optional[str] = None, query_text: Optional[str] = None) -> dict:
+def get_context_for(subject_id: str, role_title: Optional[str] = None, query_text: Optional[str] = None,
+                    agent_type: Optional[str] = None) -> dict:
     """Aggregates every memory tier for one subject into a single bundle —
     the read-side counterpart to the write-side lifecycle above, for any
     agent that wants "everything we know about this candidate" before it
@@ -154,10 +160,15 @@ def get_context_for(subject_id: str, role_title: Optional[str] = None, query_tex
         "semantic": semantic_memory.retrieve_facts(query_text or canonical, entity_ids=aliases),
         "graph": graph_memory.get_related(_candidate_node_id(canonical)),
     }
+    # #38: an agent only gets the tiers/sessions its policy allows. No
+    # agent_type = the HR-authenticated caller (api/orchestrator.py), unchanged.
+    if agent_type is not None:
+        context = permissions.filter_context(agent_type, context)
     return context
 
 
-def prior_sessions_brief(subject_id: str, exclude_session_id: Optional[str] = None, limit: int = 3, max_chars: int = 1200) -> str:
+def prior_sessions_brief(subject_id: str, exclude_session_id: Optional[str] = None, limit: int = 3, max_chars: int = 1200,
+                         agent_type: Optional[str] = None) -> str:
     """A short plain-text summary of this person's earlier finished sessions
     (any agent), for an interviewer prompt. Empty string when there are none.
     Only facts already stored in episodic memory are used."""
@@ -171,6 +182,8 @@ def prior_sessions_brief(subject_id: str, exclude_session_id: Optional[str] = No
     lines = []
     for ep in episodes:
         if ep.get("session_id") == exclude_session_id:
+            continue
+        if agent_type is not None and not permissions.can_see_episode(agent_type, ep.get("agent_type")):
             continue
         when = (ep.get("ended_at") or ep.get("started_at") or "")[:10]
         scores = {k: v for k, v in (ep.get("scores") or {}).items() if v is not None}

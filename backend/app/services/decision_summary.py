@@ -14,7 +14,7 @@ from typing import Any, Dict, List
 from sqlalchemy.orm import Session
 
 from ..models import Application
-from . import candidate_evidence, cross_interview, ranking, skill_verification
+from . import candidate_evidence, cross_interview, hiring_policy, ranking, skill_verification
 from .llm_service import generate_json_resilient as generate_json
 
 SUMMARY_SYSTEM_INSTRUCTION = """You write a hiring decision summary for a recruiter from numbered evidence items.
@@ -118,8 +118,13 @@ def summarize(db: Session, app: Application) -> Dict[str, Any]:
                 "recommendation_reason": None}
 
     valid = {e["id"] for e in evidence}
+    # #24: hiring policy is context for the recommendation, not evidence about
+    # the candidate, so it is listed separately and cannot be cited as an E-id.
+    policies = hiring_policy.hiring_policies(db, extra_terms=[ev["job"].get("title") or ""], limit=4)
+    base["policy_refs"] = policies
     try:
-        prompt = "Evidence:\n" + "\n".join(f"{e['id']} [{e['source']}]: {e['text']}" for e in evidence)
+        prompt = ("Evidence:\n" + "\n".join(f"{e['id']} [{e['source']}]: {e['text']}" for e in evidence)
+                  + "\n\n" + hiring_policy.prompt_block(policies))
         r = generate_json(prompt, SUMMARY_SYSTEM_INSTRUCTION)
         if not isinstance(r, dict):
             raise ValueError("not an object")

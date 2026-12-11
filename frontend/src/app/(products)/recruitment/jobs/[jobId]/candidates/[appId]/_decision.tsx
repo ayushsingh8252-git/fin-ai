@@ -10,6 +10,7 @@ import {
   errorMessage, type DecisionSummary, type AssessmentItem,
 } from "@/lib/recruitmentApi";
 import { Panel, EmptyNote, Tag, btnPrimary, btnSecondary, inputCls } from "./_ui";
+import { EmailDraftsPanel, SlotFinderPanel } from "./_outreach";
 
 const SKILL_TONE: Record<string, string> = {
   verified: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -130,7 +131,7 @@ function AssessmentsPanel({ applicationId, canAnalyze }: { applicationId: string
   );
 }
 
-export function DecisionTab({ applicationId, canAnalyze }: { applicationId: string; canAnalyze: boolean }) {
+export function DecisionTab({ applicationId, canAnalyze, canDecide = false }: { applicationId: string; canAnalyze: boolean; canDecide?: boolean }) {
   const [data, setData] = useState<DecisionSummary | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -185,6 +186,16 @@ export function DecisionTab({ applicationId, canAnalyze }: { applicationId: stri
               <summary className="cursor-pointer">Evidence ({data.evidence.length})</summary>
               <ul className="mt-2 space-y-1">{data.evidence.map((e) => <li key={e.id}><b>{e.id}</b> [{e.source}] {e.text}</li>)}</ul>
             </details>
+            {(data.policy_refs?.length ?? 0) > 0 && (
+              <details className="text-xs text-zinc-500">
+                <summary className="cursor-pointer">Company hiring policy considered ({data.policy_refs!.length})</summary>
+                <ul className="mt-2 space-y-1">
+                  {data.policy_refs!.map((p) => (
+                    <li key={p.id}><b>{p.id}</b> {p.text}{p.document && <span className="text-zinc-400"> ({p.document}{p.page ? `, p.${p.page}` : ""})</span>}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </div>
         )}
       </Panel>
@@ -223,6 +234,8 @@ export function DecisionTab({ applicationId, canAnalyze }: { applicationId: stri
       )}
 
       <AssessmentsPanel applicationId={applicationId} canAnalyze={canAnalyze} />
+      {canDecide && <EmailDraftsPanel applicationId={applicationId} />}
+      {canDecide && <SlotFinderPanel />}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Loader2, ShieldAlert } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
-import { getJobRanking, setRankingWeights, errorMessage, type JobRanking } from "@/lib/recruitmentApi";
+import { REJECT_REASONS, getJobCalibration, getJobRanking, setRankingWeights, errorMessage, type JobCalibration, type JobRanking } from "@/lib/recruitmentApi";
 import { STAGE_LABEL } from "../../_components/stages";
 
 const SIGNAL_LABEL = { resume_match: "Resume", interview: "Interview", assessment: "Assessment" } as const;
@@ -121,6 +121,99 @@ export function RankingPanel({ jobId, canEdit }: { jobId: string; canEdit: boole
           ))}
         </div>
       )}
+      <CalibrationPanel jobId={jobId} tick={tick} canEdit={canEdit}
+        onUse={(w) => setWeights({ resume_match: Math.round(w.resume_match * 100), interview: Math.round(w.interview * 100), assessment: Math.round(w.assessment * 100) })} />
     </section>
+  );
+}
+
+const REASON_LABEL: Record<string, string> = {
+  ...Object.fromEntries(REJECT_REASONS.map((r) => [r.code, r.label])),
+  offer_declined: "Offer declined", unspecified: "No reason given",
+};
+
+/** What the team's past decisions on this job say about each score
+ *  (backend services/hiring_feedback.py). A suggestion only: "Use" fills the
+ *  weight inputs above, and nothing changes until Save. */
+function CalibrationPanel({ jobId, tick, canEdit, onUse }: {
+  jobId: string; tick: number; canEdit: boolean;
+  onUse: (w: { resume_match: number; interview: number; assessment: number }) => void;
+}) {
+  const [cal, setCal] = useState<JobCalibration | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getJobCalibration(jobId).then((c) => { if (!cancelled) setCal(c); }).catch(() => { if (!cancelled) setCal(null); });
+    return () => { cancelled = true; };
+  }, [jobId, tick]);
+
+  if (!cal) return null;
+  const sugg = cal.suggestion?.weights;
+  return (
+    <div className="space-y-3 border-t border-zinc-100 pt-4">
+      <div>
+        <h3 className="text-[13px] font-semibold text-zinc-900">Learned from your team&apos;s decisions</h3>
+        <p className="text-xs text-zinc-500">
+          {cal.decisions} decision{cal.decisions === 1 ? "" : "s"} so far ({cal.advanced} advanced, {cal.rejected} rejected).
+          How well each score predicted who your team moved forward.
+        </p>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {Object.values(cal.signals).map((s) => (
+          <div key={s.signal} className="rounded-lg border border-zinc-200 p-3">
+            <p className="text-xs font-medium text-zinc-700">{SIGNAL_LABEL[s.signal]}</p>
+            {s.status === "computed" ? (
+              <>
+                <p className="text-lg font-semibold text-zinc-900">{Math.round((s.auc ?? 0) * 100)}%</p>
+                <p className="text-[11px] text-zinc-500">
+                  chance an advanced candidate outscored a rejected one (50% = no signal). Avg {s.avg_advanced} vs {s.avg_rejected}.
+                </p>
+              </>
+            ) : (
+              <p className="mt-1 text-[11px] text-zinc-400">Not enough decisions yet ({s.decisions}). {s.reason}</p>
+            )}
+          </div>
+        ))}
+      </div>
+      {cal.suggestion && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900">
+          <span>
+            {sugg
+              ? `Suggested weights: resume ${Math.round(sugg.resume_match * 100)}%, interview ${Math.round(sugg.interview * 100)}%, assessment ${Math.round(sugg.assessment * 100)}%. ${cal.suggestion.reason}`
+              : cal.suggestion.reason}
+          </span>
+          {sugg && canEdit && (
+            <button type="button" onClick={() => onUse(sugg)} className="rounded-md bg-white px-2 py-1 font-medium text-blue-700 ring-1 ring-blue-200 hover:bg-blue-100">
+              Use these weights
+            </button>
+          )}
+        </div>
+      )}
+      {(cal.overrides.length > 0 || Object.keys(cal.reject_reasons).length > 0) && (
+        <div className="grid gap-3 text-xs text-zinc-600 sm:grid-cols-2">
+          {Object.keys(cal.reject_reasons).length > 0 && (
+            <div>
+              <p className="mb-1 font-medium text-zinc-700">Reject reasons</p>
+              <ul className="space-y-0.5">{Object.entries(cal.reject_reasons).map(([k, v]) => <li key={k}>{REASON_LABEL[k] ?? k}: {v}</li>)}</ul>
+            </div>
+          )}
+          {cal.overrides.length > 0 && (
+            <div>
+              <p className="mb-1 font-medium text-zinc-700">Decisions that went against the resume score</p>
+              <ul className="space-y-0.5">
+                {cal.overrides.map((o) => (
+                  <li key={o.application_id}>
+                    <Link href={`/recruitment/jobs/${jobId}/candidates/${o.application_id}`} className="text-blue-700 hover:underline">
+                      {o.kind === "rejected_despite_high_score" ? "Rejected" : "Advanced"} at resume score {Math.round(o.match_score)}
+                    </Link>
+                    {o.reason_code && ` (${REASON_LABEL[o.reason_code] ?? o.reason_code})`}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

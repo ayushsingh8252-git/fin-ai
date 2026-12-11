@@ -135,7 +135,7 @@ def _with_memory_context(session_id: Optional[str], resume_context: Optional[str
             finally:
                 db.close()
             if email:
-                brief = orchestrator.prior_sessions_brief(email, exclude_session_id=session_id)
+                brief = orchestrator.prior_sessions_brief(email, exclude_session_id=session_id, agent_type="screening")
         except Exception as e:
             print(f"[Interview Memory] prior-session lookup failed session={session_id}: {type(e).__name__}")
         if len(_MEMORY_BRIEFS) > 500:

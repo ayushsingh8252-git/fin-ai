@@ -25,7 +25,7 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 
-from ..agent_tools import planner, registry
+from ..agent_tools import agent_roles, planner, registry
 from ..agent_tools.registry import MCPToolError
 from ..models import User
 from ..rate_limit import limiter
@@ -102,6 +102,23 @@ class Attachment(BaseModel):
 class PromptRequest(BaseModel):
     prompt: str = Field(max_length=4000)
     attachment: Optional[Attachment] = None
+    # #1: "auto" routes to a specialist (agent_tools/agent_roles.py);
+    # "generalist" keeps the full HR tool set.
+    role: str = Field(default="auto", max_length=40)
+
+
+def _role_scope(payload: PromptRequest):
+    """(role, tools, routing) for this request. Unknown role names are a 422,
+    not a silent fallback to the full tool set."""
+    requested = (payload.role or "auto").strip().lower()
+    if requested == "auto":
+        role, scores = agent_roles.route(payload.prompt)
+        routing = {"mode": "auto", "scores": scores}
+    elif requested == agent_roles.GENERALIST or requested in agent_roles.ROLES:
+        role, routing = requested, {"mode": "manual"}
+    else:
+        raise HTTPException(status_code=422, detail=f"Unknown agent role {payload.role!r}.")
+    return role, agent_roles.tools_for(role, HR_TOOLS), routing
 
 
 def _prompt_with_context(payload: PromptRequest) -> str:
@@ -121,13 +138,27 @@ def _prompt_with_context(payload: PromptRequest) -> str:
 @router.post("/plan")
 @limiter.limit("10/minute")
 def create_plan(request: Request, payload: PromptRequest, user: User = Depends(_require_hr)):
-    return planner.build_plan(_prompt_with_context(payload), tools=HR_TOOLS)
+    role, tools, routing = _role_scope(payload)
+    result = planner.build_plan(_role_prompt(role, _prompt_with_context(payload)), tools=tools)
+    return {**result, "role": role, "routing": routing}
 
 
 @router.post("/run")
 @limiter.limit("10/minute")
 def run_prompt(request: Request, payload: PromptRequest, user: User = Depends(_require_hr)):
-    return planner.plan_and_run(_prompt_with_context(payload), tools=HR_TOOLS)
+    role, tools, routing = _role_scope(payload)
+    result = planner.plan_and_run(_role_prompt(role, _prompt_with_context(payload)), tools=tools)
+    return {**result, "role": role, "routing": routing}
+
+
+@router.get("/roles")
+def list_roles(user: User = Depends(_require_hr)):
+    return {"roles": agent_roles.catalog(HR_TOOLS)}
+
+
+def _role_prompt(role: str, prompt: str) -> str:
+    brief = agent_roles.brief_for(role)
+    return f"[{role} role] {brief}\n\n{prompt}" if brief else prompt
 
 
 @router.post("/attachments")

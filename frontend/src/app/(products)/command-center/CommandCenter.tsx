@@ -44,6 +44,15 @@ type ToolInfo = {
   status: string;
   input_schema?: { required?: string[]; properties?: Record<string, { type?: string; description?: string }> };
 };
+const AGENT_ROLES: Record<string, string> = {
+  auto: "Best specialist (automatic)",
+  generalist: "Generalist (all tools)",
+  screener: "Screening specialist",
+  scheduler: "Scheduling specialist",
+  outreach: "Outreach specialist",
+  researcher: "Research specialist",
+};
+
 type PlanStep = { connector: string; tool: string; params: Record<string, unknown>; invalid?: boolean };
 type StepStatus = "pending" | "running" | "done" | "failed" | "awaiting_approval";
 type StepState = {
@@ -260,6 +269,9 @@ export default function CommandCenter() {
   const [plan, setPlan] = useState<PlanStep[] | null>(null);
   const [planPrompt, setPlanPrompt] = useState("");
   const [planAttachment, setPlanAttachment] = useState<Attachment | null>(null);
+  // #1 specialist roles: "auto" lets the backend route to a narrower tool set.
+  const [agentRole, setAgentRole] = useState("auto");
+  const [planRole, setPlanRole] = useState<string | null>(null);
   const [steps, setSteps] = useState<StepState[]>([]);
   const [running, setRunning] = useState(false);
   const resultsRef = useRef<Record<number, Record<string, unknown> | undefined>>({});
@@ -300,11 +312,12 @@ export default function CommandCenter() {
     setPlanning(true);
     setPlanError(null);
     setPlan(null);
+    setPlanRole(null);
     setSteps([]);
     resultsRef.current = {};
     const { ok, status, body } = await call(
       "/api/v1/agent/plan",
-      { method: "POST", body: JSON.stringify({ prompt, ...(attachment ? { attachment: { file_path: attachment.file_path, filename: attachment.filename } } : {}) }) },
+      { method: "POST", body: JSON.stringify({ prompt, role: agentRole, ...(attachment ? { attachment: { file_path: attachment.file_path, filename: attachment.filename } } : {}) }) },
       PLAN_TIMEOUT_MS,
     );
     setPlanning(false);
@@ -315,6 +328,7 @@ export default function CommandCenter() {
       return setPlanError("We couldn't work out how to do that yet. Try describing the task differently, or pick one of the templates below.");
     }
     setPlan(planSteps);
+    setPlanRole(typeof body.role === "string" ? body.role : null);
     setPlanPrompt(prompt);
     setPlanAttachment(attachment);
     setSteps(planSteps.map((s) => ({ status: "pending", params: s.params || {} })));
@@ -429,6 +443,15 @@ export default function CommandCenter() {
                 aria-label="Describe the task"
                 className={cn(inputCls, "h-auto py-2.5 leading-relaxed")}
               />
+
+              <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
+                <label htmlFor="agent-role">Handled by</label>
+                <select id="agent-role" value={agentRole} onChange={(e) => setAgentRole(e.target.value)} disabled={planning || running}
+                  className={cn(inputCls, "h-8 w-auto text-xs")}>
+                  {Object.entries(AGENT_ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+                {planRole && <span className="text-zinc-400">This plan was made by the {AGENT_ROLES[planRole]?.toLowerCase() ?? planRole}, using only its tools.</span>}
+              </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2">
