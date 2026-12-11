@@ -13,7 +13,17 @@
 	}
 }
 
-# Real site: automatic HTTPS (Let's Encrypt) once the DuckDNS record points here.
+# Primary site: automatic HTTPS (Let's Encrypt). Embeddable in an iframe on
+# the ayushships.in portfolio only (frame-ancestors), nowhere else.
+finai.ayushships.in {
+	header {
+		-X-Frame-Options
+		Content-Security-Policy "frame-ancestors 'self' https://ayushships.in https://www.ayushships.in"
+	}
+	import fin_routes
+}
+
+# Old DuckDNS address, kept working so existing links don't break.
 finaii.duckdns.org {
 	import fin_routes
 }
