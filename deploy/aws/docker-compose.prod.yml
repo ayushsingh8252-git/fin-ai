@@ -1,4 +1,4 @@
-# Production overrides for the Sydney EC2 box (finaii.duckdns.org).
+# Production overrides for the Sydney EC2 box (finai.ayushships.in; finaii.duckdns.org still served).
 # Used as: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 #
 # - Only Caddy is published (80/443); app containers are reachable only on
@@ -21,9 +21,9 @@ services:
     ports: !reset []
     environment:
       ENVIRONMENT: development
-      CORS_ORIGINS: https://finaii.duckdns.org,http://ec2-13-239-121-55.ap-southeast-2.compute.amazonaws.com,http://13.239.121.55
-      PUBLIC_BASE_URL: https://finaii.duckdns.org
-      FRONTEND_BASE_URL: https://finaii.duckdns.org
+      CORS_ORIGINS: https://finai.ayushships.in,https://finaii.duckdns.org,http://ec2-13-239-121-55.ap-southeast-2.compute.amazonaws.com,http://13.239.121.55
+      PUBLIC_BASE_URL: https://finai.ayushships.in
+      FRONTEND_BASE_URL: https://finai.ayushships.in
       JWT_SECRET_KEY: ${PROD_JWT_SECRET_KEY:?set PROD_JWT_SECRET_KEY in .env.prod}
       TTS_PROVIDER: edge
 
