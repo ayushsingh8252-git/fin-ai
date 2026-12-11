@@ -355,6 +355,70 @@ _STAGE_LABEL = {
 }
 
 
+# Why a recruiter rejected someone (roadmap #27). Required on every
+# rejection so decision history says why, and so feedback learning has
+# structured data. "other" needs a free-text reason.
+REJECT_REASON_CODES = {
+    "skills_gap": "Missing required skills",
+    "experience_gap": "Not enough relevant experience",
+    "failed_assessment": "Assessment below the bar",
+    "failed_interview": "Interview below the bar",
+    "communication": "Communication not at the level needed",
+    "fraud_concern": "Document or identity concern",
+    "salary_mismatch": "Salary expectations do not match",
+    "location_mismatch": "Location or work-mode mismatch",
+    "position_filled": "Position filled or closed",
+    "candidate_unresponsive": "Candidate did not respond",
+    "offer_declined": "Candidate declined the offer",
+    "other": "Other (see note)",
+}
+
+
+def validate_decision_reason(target: str, reason_code: Optional[str], reason: Optional[str]) -> None:
+    """Raises InvalidReason when a rejection lacks a valid reason code."""
+    if target != STAGE_REJECTED:
+        if reason_code and reason_code not in REJECT_REASON_CODES:
+            raise InvalidReason(f"Unknown reason code {reason_code!r}.")
+        return
+    if not reason_code:
+        raise InvalidReason("A reason code is required to reject a candidate.")
+    if reason_code not in REJECT_REASON_CODES:
+        raise InvalidReason(f"Unknown reason code {reason_code!r}.")
+    if reason_code == "other" and not (reason or "").strip():
+        raise InvalidReason("Describe the reason when choosing 'other'.")
+
+
+class InvalidReason(ValueError):
+    pass
+
+
+def scores_snapshot(db: Session, application: Application) -> Dict[str, Any]:
+    """The job-related results on file at the moment of a decision, so the
+    decision can later be audited (and learned from) against what the
+    recruiter actually saw. Only computed scores are included."""
+    snap: Dict[str, Any] = {}
+    for key in ("match_score", "ats_score", "skill_match_score"):
+        view = score_view(application, key)
+        if view["value"] is not None:
+            snap[key] = view["value"]
+    if application.screening_session_id:
+        res = (db.query(models.ScreeningResult)
+               .filter(models.ScreeningResult.session_id == application.screening_session_id)
+               .order_by(models.ScreeningResult.created_at.desc()).first())
+        if res and res.jd_match_score is not None:
+            snap["interview_score"] = res.jd_match_score
+    if application.fraud_scan_id:
+        scan = db.get(models.FraudScan, application.fraud_scan_id)
+        if scan and (scan.result or {}).get("verdict"):
+            snap["fraud_verdict"] = scan.result["verdict"]
+    if hasattr(models, "AssessmentSubmission"):
+        best = (db.query(func.max(models.AssessmentSubmission.score))
+                .filter(models.AssessmentSubmission.application_id == application.id).scalar())
+        if best is not None:
+            snap["assessment_score"] = best
+    return snap
+
+
 def transition_stage(
     db: Session,
     application: Application,
@@ -364,6 +428,7 @@ def transition_stage(
     actor_user: Optional[User] = None,
     reason: Optional[str] = None,
     dedupe_key: Optional[str] = None,
+    reason_code: Optional[str] = None,
 ) -> CandidateActivity:
     """Move an application to `target` and record it. The ONLY place a stage
     changes. Raises InvalidTransition for anything the lifecycle forbids."""
@@ -407,7 +472,8 @@ def transition_stage(
         summary=summary,
         actor_type=actor_type,
         actor_user_id=actor_user.id if actor_user else None,
-        payload={"from": current, "to": target, "reason": reason},
+        payload={"from": current, "to": target, "reason": reason, "reason_code": reason_code,
+                 **({"scores_at_decision": scores_snapshot(db, application)} if actor_type == ACTOR_HR else {})},
         dedupe_key=dedupe_key,
     )
     return row

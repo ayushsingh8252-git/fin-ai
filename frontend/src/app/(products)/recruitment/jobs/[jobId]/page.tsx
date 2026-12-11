@@ -24,6 +24,8 @@ import { AnalysisIndicator, ScoreCell, StageBadge, PipelineProgressionSvg, Empty
 import { UploadPanel } from "../../_components/UploadPanel";
 import { JobFormDialog } from "../../_components/JobFormDialog";
 import { useBatchProgress } from "../../_components/useBatchProgress";
+import { useDecisionReason } from "../../_components/DecisionReasonDialog";
+import { RankingPanel } from "./_ranking";
 import { useRecruitment } from "../../_components/RecruitmentShell";
 import { STAGE_LABEL } from "../../_components/stages";
 import { useToast } from "@/components/ui/toast";
@@ -66,7 +68,7 @@ export default function JobWorkspacePage() {
   const [pollKey, setPollKey] = useState(0);
 
   // View Mode: Table vs Interactive Kanban Board
-  const [viewMode, setViewMode] = useState<"table" | "board">("table");
+  const [viewMode, setViewMode] = useState<"table" | "board" | "ranking">("table");
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState("");
@@ -87,7 +89,7 @@ export default function JobWorkspacePage() {
   // Drag and Drop state
   const [draggedApp, setDraggedApp] = useState<CandidateApplication | null>(null);
   const [dragOverStage, setDragOverStage] = useState<Stage | null>(null);
-  const [pendingRejectApp, setPendingRejectApp] = useState<CandidateApplication | null>(null);
+  const { ask: askReason, dialog: reasonDialog } = useDecisionReason();
 
   const reload = useCallback(() => setRefresh((n) => n + 1), []);
 
@@ -207,11 +209,13 @@ export default function JobWorkspacePage() {
 
   const handleBulkStage = async (targetStage: Stage) => {
     if (selectedIds.size === 0) return;
+    const reason = await askReason(targetStage, selectedIds.size);
+    if (!reason) return;
     setBulkLoading(true);
     setBulkError(null);
     try {
       const ids = Array.from(selectedIds);
-      const res = await bulkSetStage(ids, targetStage);
+      const res = await bulkSetStage(ids, targetStage, reason.note || undefined, reason.code || undefined);
       const successCount = res.results.filter((r) => r.status === "ok").length;
       toast("success", `Moved ${successCount} candidates to ${STAGE_LABEL[targetStage]}.`);
       setSelectedIds(new Set());
@@ -228,34 +232,17 @@ export default function JobWorkspacePage() {
     const appId = draggedApp.id;
     const candidateName = draggedApp.candidate.name || "Candidate";
 
-    if (targetStage === "REJECTED") {
-      setPendingRejectApp(draggedApp);
-      setDraggedApp(null);
-      setDragOverStage(null);
-      return;
-    }
-
     setDraggedApp(null);
     setDragOverStage(null);
+    const reason = await askReason(targetStage);
+    if (!reason) return;
 
     try {
-      await setStage(appId, targetStage);
+      await setStage(appId, targetStage, reason.note || undefined, reason.code || undefined);
       toast("success", `Moved ${candidateName} to ${STAGE_LABEL[targetStage]}.`);
       reload();
     } catch (err) {
       toast("error", `Could not move candidate: ${errorMessage(err)}`);
-    }
-  };
-
-  const confirmRejection = async () => {
-    if (!pendingRejectApp) return;
-    try {
-      await setStage(pendingRejectApp.id, "REJECTED", "Moved to Rejected via pipeline board");
-      toast("success", `Candidate moved to Rejected.`);
-      setPendingRejectApp(null);
-      reload();
-    } catch (err) {
-      toast("error", errorMessage(err));
     }
   };
 
@@ -362,6 +349,17 @@ export default function JobWorkspacePage() {
             >
               <LayoutGrid className="h-3.5 w-3.5" />
               <span>Board</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("ranking")}
+              title="Explainable ranking"
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all",
+                viewMode === "ranking" ? "bg-zinc-900 text-white shadow-xs" : "text-zinc-600 hover:text-zinc-900"
+              )}
+            >
+              <span>Ranking</span>
             </button>
           </div>
 
@@ -733,6 +731,8 @@ export default function JobWorkspacePage() {
         </section>
       )}
 
+      {viewMode === "ranking" && <RankingPanel jobId={job.id} canEdit={can("edit_job")} />}
+
       {/* VIEW 2: INTERACTIVE PIPELINE KANBAN BOARD */}
       {viewMode === "board" && (
         <div className="flex gap-3 overflow-x-auto pb-6 scrollbar-thin">
@@ -881,36 +881,7 @@ export default function JobWorkspacePage() {
         </div>
       )}
 
-      {/* Confirmation Dialog for Destructive Rejection Drag */}
-      {pendingRejectApp && (
-        <Dialog open={Boolean(pendingRejectApp)} onOpenChange={(open) => !open && setPendingRejectApp(null)}>
-          <DialogContent className="sm:max-w-md rounded-xl border-zinc-200 bg-white p-5 shadow-xl">
-            <DialogHeader>
-              <DialogTitle className="text-base font-bold text-zinc-900">Confirm Rejection</DialogTitle>
-              <DialogDescription className="text-xs text-zinc-600 mt-1">
-                Move <strong className="text-zinc-900">{pendingRejectApp.candidate.name}</strong> to the Rejected stage?
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter className="pt-3 border-t border-zinc-100 flex items-center justify-end gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPendingRejectApp(null)}
-                className="h-8 rounded-lg border-zinc-200 text-xs font-semibold text-zinc-700 hover:bg-zinc-100"
-              >
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                onClick={confirmRejection}
-                className="h-8 rounded-lg bg-rose-600 hover:bg-rose-700 text-xs font-semibold text-white"
-              >
-                Confirm Reject
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
+      {reasonDialog}
 
       {/* Upload Resumes Modal */}
       {can("upload") && (

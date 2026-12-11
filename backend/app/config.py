@@ -169,6 +169,12 @@ class Settings(BaseSettings):
     # an HR admin can also purge on demand (POST /recruitment/governance/purge-memory).
     MEMORY_RETENTION_DAYS: int = 0
 
+    # Coding evaluator (services/code_evaluator.py). Candidate code is only
+    # ever executed in this external Piston-compatible sandbox; empty = code
+    # is reviewed and statically analysed but never run.
+    CODE_SANDBOX_URL: str = ""
+    # GitHub repo submissions are read with GITHUB_TOKEN (below) when set.
+
     # Working/short-term memory: how long a session's live state (current
     # question, running transcript, latest sentiment) survives in Redis with
     # no activity before it's treated as abandoned.

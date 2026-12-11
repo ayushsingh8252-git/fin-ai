@@ -24,6 +24,8 @@ import {
 } from "./_profile";
 import { BackgroundVerificationTab, type SavedBgvResult } from "./_bgv";
 import { InterviewsTab } from "./_interviews";
+import { DecisionTab } from "./_decision";
+import { useDecisionReason } from "@/app/(products)/recruitment/_components/DecisionReasonDialog";
 import {
   EmptyNote, InfoRow, Panel, StatusDot, Tag, btnPrimary, btnSecondary, inputCls, labelCls, type Tone,
 } from "./_ui";
@@ -561,6 +563,7 @@ function StageActions({
 
 const TABS = [
   { id: "evaluation", label: "Overview" },
+  { id: "decision", label: "Decision support" },
   { id: "bgv", label: "Background check" },
   { id: "whatsapp", label: "WhatsApp" },
   { id: "voice", label: "Voice screen" },
@@ -574,6 +577,7 @@ export default function CandidateDetailPage() {
   const [loaded, setLoaded] = useState<LoadState>(null);
   const [refresh, setRefresh] = useState(0);
   const [stageBusy, setStageBusy] = useState<Stage | null>(null);
+  const { ask: askReason, dialog: reasonDialog } = useDecisionReason();
   const [activeTab, setActiveTab] = useState<string>("evaluation");
   // Last BGV run, kept here so the drafted email survives switching tabs.
   const [bgv, setBgv] = useState<(SavedBgvResult & { appId: string }) | null>(null);
@@ -593,9 +597,11 @@ export default function CandidateDetailPage() {
   }, [appId, refresh]);
 
   const moveStage = async (target: Stage) => {
+    const reason = await askReason(target);
+    if (!reason) return;
     setStageBusy(target);
     try {
-      await setStage(appId, target);
+      await setStage(appId, target, reason.note || undefined, reason.code || undefined);
       toast("success", target === "REJECTED" ? "Candidate rejected." : `Moved to ${STAGE_LABEL[target]}.`);
       reload();
     } catch (err) {
@@ -650,6 +656,7 @@ export default function CandidateDetailPage() {
 
   return (
     <div className="space-y-5 pb-12">
+      {reasonDialog}
       {/* Breadcrumb */}
       <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px] text-zinc-500">
         <Link href="/recruitment" className="hover:text-zinc-900">Positions</Link>
@@ -750,6 +757,7 @@ export default function CandidateDetailPage() {
       {/* Content */}
       <div role="tabpanel">
         {activeTab === "evaluation" && <EvaluationTab data={data} canAnalyze={can("analyze")} onReload={reload} />}
+        {activeTab === "decision" && <DecisionTab applicationId={appId} canAnalyze={can("analyze")} />}
         {activeTab === "bgv" && (
           <BackgroundVerificationTab
             data={data}

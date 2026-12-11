@@ -33,7 +33,7 @@ Also fixed in P0 (found during the work):
 | # | Item | Change |
 |---|---|---|
 | 14 | JD generator | `POST /recruitment/jobs/generate-jd` + a button on the job form |
-| 27 | Decision history | Reject or advance requires a reason code; the scores at that moment are saved with the decision |
+| 27 | Decision history | Rejecting requires a reason code (advancing does not); when HR makes the decision, the scores at that moment are saved with it |
 | 12 | Combined ranking | Per-job weights across resume match, interview, assessment and fraud results, with an explanation for each rank |
 | 9 | Behavioral rubric | Interview evaluation scores named competencies using STAR evidence |
 | 7 | Assessment submissions | Candidates submit a GitHub link, file or code for the generated assignment |
@@ -41,6 +41,12 @@ Also fixed in P0 (found during the work):
 | 17 | Skill verification | Each resume skill is checked against interview, assessment and coding evidence |
 | 25 | Cross-interview context | Contradictions between the resume, phone call and interview are flagged |
 | 19 | Decision summary | One explainable summary per candidate that quotes its evidence |
+
+How P1 behaves (and what it needs):
+- **Coding evaluator (#8):** code runs only inside a Piston sandbox at `CODE_SANDBOX_URL`. Without that setting there is no test score: the result says `test_verified: false`, and the overall score uses the static checks and the LLM review only. Python is checked with `ast` and is never run on the server.
+- **Assessments (#7):** each assignment gets a public link (`/assessment/<token>`) where the candidate submits code or a GitHub URL. Public GitHub repos are fetched without a token; set `GITHUB_TOKEN` for private repos or higher rate limits.
+- **Combined ranking (#12):** a missing signal is left out and the weights are rescaled. It is never filled in as zero or as an average. Each rank shows what it was based on (for example "2/3 signals"). A candidate flagged for fraud is always ranked last.
+- **Decision summary, skill check and consistency check (#19/#17/#25):** an AI finding is kept only if it quotes real evidence. If the LLM fails, a rules-only summary is returned and labelled as rules-only.
 
 ## P2: Intelligence layer
 
@@ -56,5 +62,5 @@ Also fixed in P0 (found during the work):
 | Phase | Status | Commit |
 |---|---|---|
 | P0 | done: 16 new tests; full suite = baseline (5 failures that already failed before P0, 0 new) | see git log |
-| P1 | pending | — |
+| P1 | done: 18 new tests; full suite = baseline (no new failures) | see git log |
 | P2 | pending | — |

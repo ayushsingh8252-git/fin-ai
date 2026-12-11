@@ -7,7 +7,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 import os
 from .config import settings
-from .api import upload, query, rules, audio, fraud, interview, auth, telephonic, hiring, screening, orchestrator, mcp, observability, google_oauth, agent, whatsapp, voice, outcomes, feedback, evals, health, recruitment, recruitment_analytics, students
+from .api import upload, query, rules, audio, fraud, interview, auth, telephonic, hiring, screening, orchestrator, mcp, observability, google_oauth, agent, whatsapp, voice, outcomes, feedback, evals, health, recruitment, recruitment_analytics, students, assessments_public
 from .api.deps import get_current_user
 from .database import engine
 from .rate_limit import limiter
@@ -66,6 +66,7 @@ async def lifespan(app: FastAPI):
         ts_type = "TIMESTAMP WITH TIME ZONE" if engine.dialect.name == "postgresql" else "DATETIME"
         added_columns = {
             "candidates": (("summary", "TEXT"), ("work_history", json_type)),
+            "roles": (("ranking_weights", json_type),),
             "screening_sessions": (("transcript", json_type), ("started_at", ts_type), ("completed_at", ts_type)),
             "interviews": (
                 ("duration_minutes", "INTEGER"), ("calendar_html_link", "TEXT"),
@@ -355,6 +356,9 @@ app.include_router(evals.router, prefix="/api/v1", dependencies=_auth_guard)
 app.include_router(agent.router, prefix="/api/v1", dependencies=_auth_guard)
 app.include_router(voice.router, prefix="/api/v1", dependencies=_auth_guard)
 app.include_router(recruitment.router, prefix="/api/v1", dependencies=_auth_guard)
+# Candidate-facing assessment link: no sign-in, the unguessable token is the
+# credential (same model as the screening-interview link).
+app.include_router(assessments_public.router, prefix="/api/v1")
 app.include_router(recruitment_analytics.router, prefix="/api/v1", dependencies=_auth_guard)
 
 # Mounted at the root (not /api/v1) so the callback path matches

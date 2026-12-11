@@ -995,7 +995,10 @@ def test_hr_stage_decision_is_recorded_with_who_and_conflicts_are_reported(api):
     log = api.as_user(rec).get(f"/api/v1/recruitment/applications/{item['id']}/activity").json()["items"]
     decision = next(a for a in log if a["event_type"] == "candidate.shortlisted")
     assert decision["actor_type"] == "hr" and decision["actor_user_id"] == rec.id
-    assert decision["payload"] == {"from": "APPLIED", "to": "SHORTLISTED", "reason": "Strong Python"}
+    assert {k: decision["payload"][k] for k in ("from", "to", "reason")} == {"from": "APPLIED", "to": "SHORTLISTED", "reason": "Strong Python"}
+    # Roadmap #27: an HR decision also keeps the scores the recruiter saw.
+    assert decision["payload"]["reason_code"] is None
+    assert decision["payload"]["scores_at_decision"]["match_score"] == 91
     assert "Riya Recruiter" in decision["summary"]
     assert any(a["actor_type"] == "ai" for a in log)                    # AI work is on the same timeline, labelled as AI
 

@@ -418,6 +418,9 @@ class Role(Base):
     min_experience_years = Column(Float, nullable=True)
     preferred_skills = Column(JSON, default=list)
     description = Column(Text, nullable=True)
+    # Per-job weights for explainable ranking (services/ranking.py):
+    # {"resume_match": w, "interview": w, "assessment": w}. Null = defaults.
+    ranking_weights = Column(JSON, nullable=True)
     # The hiring-manager ownership key: a user with role="hiring_manager"
     # can only see and act on jobs where this matches their own id (see
     # recruitment_service.visible_jobs_filter). Nullable because every row
@@ -941,6 +944,34 @@ class WorkflowStep(Base):
     completed_at = Column(DateTime(timezone=True), nullable=True)
 
     run = relationship("WorkflowRun", back_populates="steps")
+
+
+class AssessmentSubmission(Base):
+    """A technical assessment sent to a candidate and what came back
+    (services/assessments.py). `token` is the credential in the candidate's
+    no-sign-in submission link. `evaluation` is services/code_evaluator.py's
+    full result; `score` its overall_score (None when no signal ran)."""
+
+    __tablename__ = "assessment_submissions"
+
+    id = Column(String, primary_key=True, index=True)
+    application_id = Column(String, ForeignKey("applications.id"), nullable=False, index=True)
+    candidate_id = Column(String, ForeignKey("candidates.id"), nullable=False, index=True)
+    job_id = Column(String, ForeignKey("roles.id"), nullable=False, index=True)
+    token = Column(String, nullable=False, unique=True, index=True)
+    status = Column(String, nullable=False, default="sent")  # sent | submitted | evaluated
+    assignment = Column(JSON, default=dict)
+    kind = Column(String, nullable=True)        # github | code
+    repo_url = Column(String, nullable=True)
+    code = Column(Text, nullable=True)
+    language = Column(String, nullable=True)
+    files = Column(JSON, nullable=True)
+    evaluation = Column(JSON, nullable=True)
+    score = Column(Integer, nullable=True)
+    created_by = Column(String, ForeignKey("users.id"), nullable=True)
+    submitted_at = Column(DateTime(timezone=True), nullable=True)
+    evaluated_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
 class Offer(Base):

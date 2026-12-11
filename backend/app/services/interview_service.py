@@ -39,8 +39,15 @@ Return ONLY a JSON object with this exact shape:
   "matched_skills": ["<skill relevant to the role the candidate actually demonstrated or credibly discussed>", "..."],
   "missing_skills": ["<skill relevant to the role that was never evidenced, or was clearly weak>", "..."],
   "key_takeaway": "<the single most important one-sentence insight a hiring manager needs>",
-  "suggested_next_step": "<one concrete, actionable next step, e.g. 'Advance to a technical round focused on system design'>"
+  "suggested_next_step": "<one concrete, actionable next step, e.g. 'Advance to a technical round focused on system design'>",
+  "competencies": [
+    {{"name": "<one of: Ownership, Problem solving, Communication, Collaboration, Adaptability>",
+      "score": <1-5 integer, or null if the transcript gives no evidence for it>,
+      "evidence": "<short exact quote from the candidate supporting the score, or empty if score is null>",
+      "star": {{"situation": <true|false>, "task": <true|false>, "action": <true|false>, "result": <true|false>}}}}
+  ]
 }}
+Score each of the five competencies with this rubric: 1 = no or negative evidence, 2 = vague claims only, 3 = one concrete example, 4 = concrete example with a clear personal action, 5 = concrete example with personal action AND a measurable result. "star" marks which parts of a Situation-Task-Action-Result answer the candidate actually gave for that competency. Use null rather than guessing when a competency never came up.
 Keep strengths and areas_for_improvement to 2-4 items each, and matched_skills/missing_skills to at most 6 items each. Every list item must be a short, specific, standalone sentence or phrase — no filler."""
 
 FALLBACK_QUESTION = "Could you tell me more about a recent project you're proud of?"
@@ -57,6 +64,7 @@ FALLBACK_EVALUATION = {
     "missing_skills": [],
     "key_takeaway": "Automated scoring failed for this session — review the transcript manually before making a decision.",
     "suggested_next_step": "Manually review the transcript above and score the candidate directly.",
+    "competencies": [],
 }
 
 _VALID_RECOMMENDATIONS = {"Strong Hire", "Hire", "Lean Hire", "No Hire"}
@@ -307,4 +315,34 @@ def generate_evaluation(
     result["missing_skills"] = _coerce_string_list(result.get("missing_skills"), max_items=6)
     result["key_takeaway"] = str(result.get("key_takeaway") or "").strip()
     result["suggested_next_step"] = str(result.get("suggested_next_step") or "").strip()
+    result["competencies"] = coerce_competencies(result.get("competencies"))
     return result
+
+
+COMPETENCIES = ("Ownership", "Problem solving", "Communication", "Collaboration", "Adaptability")
+
+
+def coerce_competencies(value: Any) -> List[Dict[str, Any]]:
+    """The five behavioral competencies, each scored 1-5 or None (no
+    evidence), with a supporting quote and which STAR parts were present.
+    A score without a quote is dropped to None: no evidence, no score."""
+    by_name: Dict[str, Dict[str, Any]] = {}
+    for item in value if isinstance(value, list) else []:
+        if not isinstance(item, dict):
+            continue
+        name = next((c for c in COMPETENCIES if c.lower() == str(item.get("name") or "").strip().lower()), None)
+        if not name or name in by_name:
+            continue
+        evidence = str(item.get("evidence") or "").strip()[:300]
+        try:
+            score = int(item.get("score"))
+            score = score if 1 <= score <= 5 else None
+        except (TypeError, ValueError):
+            score = None
+        if not evidence:
+            score = None
+        star_in = item.get("star") if isinstance(item.get("star"), dict) else {}
+        by_name[name] = {"name": name, "score": score, "evidence": evidence if score is not None else "",
+                         "star": {k: bool(star_in.get(k)) for k in ("situation", "task", "action", "result")}}
+    return [by_name.get(c, {"name": c, "score": None, "evidence": "", "star": {k: False for k in ("situation", "task", "action", "result")}})
+            for c in COMPETENCIES]

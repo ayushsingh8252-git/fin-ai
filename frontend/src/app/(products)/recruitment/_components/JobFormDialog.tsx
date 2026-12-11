@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Briefcase, Building2, FileText, Loader2, MapPin, Tag } from "lucide-react";
+import { Briefcase, Building2, FileText, Loader2, MapPin, Sparkles, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -10,7 +10,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
-import { createJob, errorMessage, updateJob, type Job } from "@/lib/recruitmentApi";
+import { createJob, errorMessage, generateJobDescription, updateJob, type Job } from "@/lib/recruitmentApi";
 
 const splitSkills = (text: string): string[] =>
   Array.from(new Set(text.split(/[,\n]/).map((s) => s.trim()).filter(Boolean)));
@@ -48,6 +48,33 @@ export function JobFormDialog({
   const [minYears, setMinYears] = useState(job?.min_experience_years != null ? String(job.min_experience_years) : "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
+
+  // #14: drafts a JD from the title (+ whatever the recruiter already typed).
+  // It only pre-fills the form: nothing is saved until the recruiter submits.
+  async function generateJd() {
+    if (!title.trim()) return setError("Enter a position title first, then generate the description.");
+    setGenerating(true);
+    setError(null);
+    try {
+      const out = await generateJobDescription({
+        title: title.trim(),
+        department: department.trim() || undefined,
+        location: location.trim() || undefined,
+        notes: jd.trim() || undefined,
+        must_have_skills: splitSkills(must),
+      });
+      setJd(out.jd_text);
+      if (out.must_have_skills.length) setMust(out.must_have_skills.join(", "));
+      if (out.preferred_skills.length) setPreferred(out.preferred_skills.join(", "));
+      if (out.min_experience_years != null && minYears.trim() === "") setMinYears(String(out.min_experience_years));
+      toast("success", "Draft generated. Review and edit before saving.");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setGenerating(false);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -138,8 +165,20 @@ export function JobFormDialog({
             label="Job Description"
             htmlFor="job-jd"
             icon={<FileText className="h-3 w-3 text-[#98A2B3]" />}
-            hint="Role responsibilities and context used for semantic fit evaluation."
+            hint="Role responsibilities and context used for semantic fit evaluation. Any notes typed here guide the AI draft."
           >
+            <div className="mb-1.5 flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={generateJd}
+                disabled={generating || saving}
+                className="h-7 rounded-md border-[#E4E7EC] px-2 text-[11px] font-medium text-[#344054] hover:bg-[#F2F4F7]"
+              >
+                {generating ? <Loader2 className="mr-1 h-3 w-3 animate-spin" aria-hidden="true" /> : <Sparkles className="mr-1 h-3 w-3" aria-hidden="true" />}
+                {generating ? "Drafting…" : "Generate with AI"}
+              </Button>
+            </div>
             <Textarea
               id="job-jd"
               value={jd}

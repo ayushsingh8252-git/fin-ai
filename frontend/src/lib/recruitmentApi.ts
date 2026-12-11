@@ -570,10 +570,26 @@ export function listCandidates(jobId: string, q: CandidateQuery = {}, signal?: A
   );
 }
 
-export const setStage = (applicationId: string, stage: Stage, reason?: string) =>
+// Must match services/recruitment_service.REJECT_REASON_CODES; the backend
+// refuses a rejection without one of these (roadmap #27).
+export const REJECT_REASONS: { code: string; label: string }[] = [
+  { code: "skills_gap", label: "Missing required skills" },
+  { code: "experience_gap", label: "Not enough relevant experience" },
+  { code: "failed_assessment", label: "Assessment below the bar" },
+  { code: "failed_interview", label: "Interview below the bar" },
+  { code: "communication", label: "Communication not at the level needed" },
+  { code: "fraud_concern", label: "Document or identity concern" },
+  { code: "salary_mismatch", label: "Salary expectations do not match" },
+  { code: "location_mismatch", label: "Location or work-mode mismatch" },
+  { code: "position_filled", label: "Position filled or closed" },
+  { code: "candidate_unresponsive", label: "Candidate did not respond" },
+  { code: "other", label: "Other (see note)" },
+];
+
+export const setStage = (applicationId: string, stage: Stage, reason?: string, reasonCode?: string) =>
   request<ApplicationRow>(`/applications/${applicationId}/stage`, {
     method: "POST",
-    body: JSON.stringify({ stage, reason: reason || null }),
+    body: JSON.stringify({ stage, reason: reason || null, reason_code: reasonCode || null }),
   });
 
 export const getApplication360 = (applicationId: string) =>
@@ -591,11 +607,128 @@ export const sendScreeningInvite = (applicationId: string, jdText?: string) =>
     body: JSON.stringify({ jd_text: jdText || null }),
   });
 
-export const bulkSetStage = (applicationIds: string[], stage: Stage, reason?: string) =>
+export const bulkSetStage = (applicationIds: string[], stage: Stage, reason?: string, reasonCode?: string) =>
   request<BulkStageResponse>(`/bulk/stage`, {
     method: "POST",
-    body: JSON.stringify({ application_ids: applicationIds, stage, reason: reason || null }),
+    body: JSON.stringify({ application_ids: applicationIds, stage, reason: reason || null, reason_code: reasonCode || null }),
   });
+
+// ── P1: hiring loop ───────────────────────────────────────────────────
+
+export interface GeneratedJD {
+  title: string;
+  summary: string;
+  responsibilities: string[];
+  must_have_skills: string[];
+  preferred_skills: string[];
+  min_experience_years: number | null;
+  qualifications: string[];
+  jd_text: string;
+}
+
+export const generateJobDescription = (body: {
+  title: string; notes?: string; department?: string; location?: string; seniority?: string; must_have_skills?: string[];
+}) => request<GeneratedJD>(`/jobs/generate-jd`, { method: "POST", body: JSON.stringify(body) }, 90_000);
+
+export interface RankedCandidate {
+  application_id: string;
+  candidate_id: string | null;
+  candidate_name: string | null;
+  stage: Stage;
+  composite_score: number | null;
+  coverage: string;
+  signals: { resume_match: number | null; interview: number | null; assessment: number | null };
+  fraud_flagged: boolean;
+  fraud_verdict: string | null;
+  explanation: string[];
+  rank: number | null;
+}
+
+export interface JobRanking {
+  job_id: string;
+  weights: { resume_match: number; interview: number; assessment: number };
+  ranked: RankedCandidate[];
+  unscored: number;
+}
+
+export const getJobRanking = (jobId: string) => request<JobRanking>(`/jobs/${jobId}/ranking`);
+
+export const setRankingWeights = (jobId: string, w: { resume_match: number; interview: number; assessment: number }) =>
+  request<{ job_id: string; weights: JobRanking["weights"] }>(`/jobs/${jobId}/ranking-weights`, {
+    method: "PUT", body: JSON.stringify(w),
+  });
+
+export interface SkillCheck {
+  skill: string; claimed: boolean; required: boolean;
+  status: "verified" | "contradicted" | "unverified" | "not_claimed";
+  evidence_for: string[]; evidence_against: string[];
+}
+
+export interface ConsistencyFinding {
+  topic: string; source_a: string; quote_a: string; source_b: string; quote_b: string;
+  severity: string; suggested_question: string; method: "rule" | "ai";
+}
+
+export interface DecisionSummary {
+  application_id: string;
+  generated_by: "ai" | "rules" | "none";
+  headline: string;
+  strengths: { point: string; evidence: string[] }[];
+  gaps: { point: string; evidence: string[] }[];
+  risks: { point: string; evidence: string[] }[];
+  open_questions: string[];
+  recommendation: "Advance" | "Hold for more evidence" | "Do not advance" | null;
+  recommendation_reason: string | null;
+  evidence: { id: string; source: string; text: string }[];
+  ranking: RankedCandidate;
+  skill_verification: {
+    sources_checked: string[]; has_evidence: boolean; counts: Record<string, number>;
+    required_verified: string; skills: SkillCheck[];
+  };
+  consistency: { status: string; message?: string; findings: ConsistencyFinding[]; consistent_points: string[] };
+}
+
+export const getDecisionSummary = (applicationId: string) =>
+  request<DecisionSummary>(`/applications/${applicationId}/decision-summary`, {}, 120_000);
+
+export interface AssessmentItem {
+  id: string;
+  application_id: string;
+  status: "sent" | "submitted" | "evaluated";
+  assignment: { title?: string; duration?: string; requirements?: string[]; submission?: string };
+  kind: "github" | "code" | null;
+  language: string | null;
+  repo_url: string | null;
+  score: number | null;
+  submit_link?: string;
+  evaluation: {
+    overall_score: number | null;
+    signals_used: string[];
+    test_verified: boolean;
+    execution?: { status: string; reason?: string; passed?: number; total?: number };
+    static_analysis?: { status: string; max_cyclomatic_complexity?: number; score?: number | null };
+    review?: { summary?: string; issues: string[]; complexity?: { time?: string; space?: string } };
+  } | null;
+  submitted_at: string | null;
+  evaluated_at: string | null;
+  created_at: string | null;
+}
+
+export const listAssessments = (applicationId: string) =>
+  request<{ items: AssessmentItem[] }>(`/applications/${applicationId}/assessments`);
+
+export const createAssessment = (applicationId: string, sendEmail = true) =>
+  request<AssessmentItem & { emailed: boolean }>(`/applications/${applicationId}/assessments`, {
+    method: "POST", body: JSON.stringify({ send_email: sendEmail }),
+  }, 90_000);
+
+export const recordAssessmentSubmission = (assessmentId: string, kind: "github" | "code", content: string) =>
+  request<AssessmentItem>(`/assessments/${assessmentId}/submission`, {
+    method: "POST", body: JSON.stringify({ kind, content }),
+  }, 60_000);
+
+export const evaluateAssessment = (assessmentId: string) =>
+  request<AssessmentItem>(`/assessments/${assessmentId}/evaluate`, { method: "POST" }, 120_000);
 
 export const scheduleInterview = (
   applicationId: string,

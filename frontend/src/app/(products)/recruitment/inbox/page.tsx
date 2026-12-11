@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getInbox, bulkSetStage, type InboxItem, type InboxResponse, type Stage } from "@/lib/recruitmentApi";
+import { useDecisionReason } from "../_components/DecisionReasonDialog";
 import { CandidatePoolMetricSvg, OutcomesMetricSvg, EvaluationMetricSvg } from "../_components/indicators";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,7 @@ import { cn } from "@/lib/utils";
 type FilterType = "all" | "urgent" | "high_match" | "screening_ready";
 
 export default function RecruitmentInboxPage() {
+  const { ask: askReason, dialog: reasonDialog } = useDecisionReason();
   const [data, setData] = useState<InboxResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -88,8 +90,10 @@ export default function RecruitmentInboxPage() {
 
   const handleSingleAction = async (appId: string, stage: Stage, e: React.MouseEvent) => {
     e.stopPropagation();
+    const reason = await askReason(stage);
+    if (!reason) return;
     try {
-      await bulkSetStage([appId], stage);
+      await bulkSetStage([appId], stage, reason.note || undefined, reason.code || undefined);
       toast("success", `Candidate moved to ${stage}`);
       setRefresh((n) => n + 1);
     } catch (err) {
@@ -99,9 +103,11 @@ export default function RecruitmentInboxPage() {
 
   const handleBulkAction = async (stage: Stage) => {
     if (selectedIds.size === 0) return;
+    const reason = await askReason(stage, selectedIds.size);
+    if (!reason) return;
     setBulkLoading(true);
     try {
-      await bulkSetStage(Array.from(selectedIds), stage);
+      await bulkSetStage(Array.from(selectedIds), stage, reason.note || undefined, reason.code || undefined);
       toast("success", `Updated ${selectedIds.size} candidate(s) to ${stage}`);
       setSelectedIds(new Set());
       setRefresh((n) => n + 1);
@@ -114,6 +120,7 @@ export default function RecruitmentInboxPage() {
 
   return (
     <div className="space-y-6 pb-32">
+      {reasonDialog}
       {/* ─── Clean Enterprise Header ─── */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>

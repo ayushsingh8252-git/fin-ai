@@ -91,6 +91,7 @@ class JobPatch(BaseModel):
 class StageIn(BaseModel):
     stage: str
     reason: Optional[str] = Field(None, max_length=500)
+    reason_code: Optional[str] = Field(None, max_length=40)
 
 
 class UserRoleIn(BaseModel):
@@ -529,7 +530,12 @@ def set_stage(
     non-human actor everything except the automatic PROCESSING -> APPLIED."""
     app = rs.get_application_for_user(db, user, application_id, rs.ACTION_DECIDE)
     try:
-        rs.transition_stage(db, app, body.stage, actor_type=rs.ACTOR_HR, actor_user=user, reason=body.reason)
+        rs.validate_decision_reason(body.stage, body.reason_code, body.reason)
+    except rs.InvalidReason as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    try:
+        rs.transition_stage(db, app, body.stage, actor_type=rs.ACTOR_HR, actor_user=user, reason=body.reason,
+                            reason_code=body.reason_code)
     except rs.InvalidTransition as exc:
         db.rollback()
         raise HTTPException(status_code=409, detail=str(exc))
@@ -1095,6 +1101,7 @@ class BulkStageIn(BaseModel):
     application_ids: List[str] = Field(..., min_length=1, max_length=100)
     stage: str
     reason: Optional[str] = Field(None, max_length=500)
+    reason_code: Optional[str] = Field(None, max_length=40)
 
 
 @router.post("/bulk/stage")
@@ -1103,11 +1110,16 @@ def bulk_set_stage(
 ):
     """Move multiple applications to a new stage. Returns per-item outcomes
     so the UI can show which succeeded and which failed."""
+    try:
+        rs.validate_decision_reason(body.stage, body.reason_code, body.reason)
+    except rs.InvalidReason as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
     results = []
     for app_id in body.application_ids:
         try:
             app = rs.get_application_for_user(db, user, app_id, rs.ACTION_DECIDE)
-            rs.transition_stage(db, app, body.stage, actor_type=rs.ACTOR_HR, actor_user=user, reason=body.reason)
+            rs.transition_stage(db, app, body.stage, actor_type=rs.ACTOR_HR, actor_user=user, reason=body.reason,
+                                reason_code=body.reason_code)
             db.commit()
             results.append({"application_id": app_id, "status": "ok"})
         except (HTTPException, rs.InvalidTransition) as exc:
@@ -1550,7 +1562,8 @@ def update_offer(
             pass
     elif body.status == "rejected" and app.stage in ("OFFER", "SELECTED"):
         try:
-            rs.transition_stage(db, app, "REJECTED", actor_type=rs.ACTOR_HR, actor_user=user, reason="Candidate declined offer")
+            rs.transition_stage(db, app, "REJECTED", actor_type=rs.ACTOR_HR, actor_user=user, reason="Candidate declined offer",
+                                reason_code="offer_declined")
         except Exception:
             pass
 
@@ -1948,6 +1961,159 @@ def get_inbox(
         "urgent_count": sum(1 for x in items if x["priority"] == "urgent"),
         "items": items[:50],
     }
+
+
+# ── P1: hiring loop (roadmap #7, #8, #12, #14, #17, #19, #25) ──────────────
+
+class GenerateJDIn(BaseModel):
+    title: str = Field(..., min_length=2, max_length=200)
+    notes: Optional[str] = Field(None, max_length=4000)
+    department: Optional[str] = Field(None, max_length=120)
+    location: Optional[str] = Field(None, max_length=120)
+    seniority: Optional[str] = Field(None, max_length=60)
+    must_have_skills: Optional[List[str]] = None
+
+
+@router.post("/jobs/generate-jd")
+@limiter.limit("10/minute")
+def generate_jd(request: Request, body: GenerateJDIn, user: User = Depends(get_current_user)):
+    """Drafts a job description from a short brief. Nothing is saved: the
+    recruiter reviews the draft in the job form and saves it themselves."""
+    from ..services import jd_generator
+
+    rs.require_permission(user, rs.ACTION_CREATE_JOB)
+    try:
+        return jd_generator.generate_job_description(
+            body.title, body.notes, body.department, body.location, body.seniority, body.must_have_skills)
+    except jd_generator.JDGenerationError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@router.get("/decision-reasons")
+def decision_reasons(user: User = Depends(get_current_user)):
+    return {"reject": [{"code": k, "label": v} for k, v in rs.REJECT_REASON_CODES.items() if k != "offer_declined"]}
+
+
+@router.get("/jobs/{job_id}/ranking")
+def job_ranking(job_id: str, include_rejected: bool = False, db: Session = Depends(get_db),
+                user: User = Depends(get_current_user)):
+    """Explainable ranking of this job's candidates (services/ranking.py)."""
+    from ..services import ranking
+
+    job = rs.get_job_for_user(db, user, job_id, rs.ACTION_VIEW)
+    return ranking.rank_job(db, job, include_rejected=include_rejected)
+
+
+class RankingWeightsIn(BaseModel):
+    resume_match: float = Field(..., ge=0, le=100)
+    interview: float = Field(..., ge=0, le=100)
+    assessment: float = Field(..., ge=0, le=100)
+
+
+@router.put("/jobs/{job_id}/ranking-weights")
+def set_ranking_weights(job_id: str, body: RankingWeightsIn, db: Session = Depends(get_db),
+                        user: User = Depends(get_current_user)):
+    from ..services import ranking
+
+    job = rs.get_job_for_user(db, user, job_id, rs.ACTION_EDIT_JOB)
+    if body.resume_match + body.interview + body.assessment <= 0:
+        raise HTTPException(status_code=422, detail="At least one weight must be above zero.")
+    job.ranking_weights = ranking.normalize_weights(body.model_dump())
+    db.commit()
+    return {"job_id": job.id, "weights": job.ranking_weights}
+
+
+@router.get("/applications/{application_id}/skill-verification")
+def skill_verification(application_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from ..services import skill_verification as sv
+
+    app = rs.get_application_for_user(db, user, application_id, rs.ACTION_VIEW)
+    return sv.verify_application(db, app)
+
+
+@router.get("/applications/{application_id}/consistency")
+def consistency_check(application_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Resume vs. phone screen vs. interviews (services/cross_interview.py)."""
+    from ..services import candidate_evidence, cross_interview
+
+    app = rs.get_application_for_user(db, user, application_id, rs.ACTION_ANALYZE)
+    return cross_interview.check(candidate_evidence.collect(db, app))
+
+
+@router.get("/applications/{application_id}/decision-summary")
+def decision_summary(application_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Evidence-cited recommendation for the recruiter (services/decision_summary.py)."""
+    from ..services import decision_summary as ds
+
+    app = rs.get_application_for_user(db, user, application_id, rs.ACTION_ANALYZE)
+    return ds.summarize(db, app)
+
+
+class CreateAssessmentIn(BaseModel):
+    requirement: Optional[str] = Field(None, max_length=8000)
+    test_cases: Optional[List[Dict[str, str]]] = None
+    send_email: bool = True
+
+
+@router.post("/applications/{application_id}/assessments", status_code=201)
+def create_assessment(application_id: str, body: CreateAssessmentIn = CreateAssessmentIn(),
+                      db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from ..services import assessments
+
+    app = rs.get_application_for_user(db, user, application_id, rs.ACTION_ANALYZE)
+    row, emailed = assessments.create_assessment(db, app, user, body.requirement, body.test_cases, body.send_email)
+    return {**assessments.serialize(row, include_token=True), "emailed": emailed}
+
+
+@router.get("/applications/{application_id}/assessments")
+def list_assessments(application_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from ..services import assessments
+
+    app = rs.get_application_for_user(db, user, application_id, rs.ACTION_VIEW)
+    rows = (db.query(models.AssessmentSubmission).filter(models.AssessmentSubmission.application_id == app.id)
+            .order_by(models.AssessmentSubmission.created_at.desc()).all())
+    show_link = rs.has_permission(user, rs.ACTION_ANALYZE)
+    return {"items": [assessments.serialize(r, include_token=show_link) for r in rows]}
+
+
+def _get_assessment(db: Session, user: User, assessment_id: str, action: str):
+    row = db.get(models.AssessmentSubmission, assessment_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Assessment not found.")
+    rs.get_application_for_user(db, user, row.application_id, action)
+    return row
+
+
+class RecordSubmissionIn(BaseModel):
+    kind: str = Field(..., pattern="^(github|code)$")
+    content: str = Field(..., min_length=1, max_length=60000)
+    language: Optional[str] = Field(None, max_length=20)
+
+
+@router.post("/assessments/{assessment_id}/submission")
+def record_assessment_submission(assessment_id: str, body: RecordSubmissionIn, db: Session = Depends(get_db),
+                                 user: User = Depends(get_current_user)):
+    """A recruiter records the candidate's submission on their behalf."""
+    from ..services import assessments
+
+    row = _get_assessment(db, user, assessment_id, rs.ACTION_ANALYZE)
+    try:
+        assessments.record_submission(db, row, body.kind, body.content, body.language)
+    except assessments.AssessmentError as e:
+        raise HTTPException(status_code=409 if "already" in str(e) else 422, detail=str(e))
+    return assessments.serialize(row, include_token=True)
+
+
+@router.post("/assessments/{assessment_id}/evaluate")
+def evaluate_assessment(assessment_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from ..services import assessments
+
+    row = _get_assessment(db, user, assessment_id, rs.ACTION_ANALYZE)
+    try:
+        assessments.evaluate_submission(db, row)
+    except (assessments.AssessmentError, ValueError) as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    return assessments.serialize(row, include_token=True)
 
 
 # ── Governance: erase a candidate, retention ─────────────────────────────
